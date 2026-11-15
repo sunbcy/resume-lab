@@ -1,4 +1,5 @@
 import type { ResumeConfig, ResumeVersion } from '@/types/resume';
+import type { AiAnalysisRecord } from '@/api/ai';
 
 export const LOCAL_KEY = (user?: string) => `${user ?? ''}resume-config`;
 
@@ -67,5 +68,52 @@ export function writeHistoryOpen(open: boolean) {
     localStorage.setItem(HISTORY_OPEN_KEY, open ? '1' : '0');
   } catch {
     // UI 偏好写入失败不影响主流程
+  }
+}
+
+/** 左侧页签：互斥（历史版本 / AI 分析记录 / 都收起） */
+export type SidePanel = 'none' | 'history' | 'ai';
+export const SIDE_PANEL_KEY = 'resume-side-panel';
+
+export function readSidePanel(): SidePanel | null {
+  if (typeof localStorage === 'undefined') return null;
+  const raw = localStorage.getItem(SIDE_PANEL_KEY);
+  return raw === 'none' || raw === 'history' || raw === 'ai' ? raw : null;
+}
+
+export function writeSidePanel(panel: SidePanel) {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(SIDE_PANEL_KEY, panel);
+  } catch {
+    // UI 偏好写入失败不影响主流程
+  }
+}
+
+/** AI 分析记录（按 user 隔离） */
+export const AI_RECORD_KEY = (user?: string) =>
+  `${user ?? 'anon'}-ai-analysis-records`;
+
+export function readAiRecords(user?: string): AiAnalysisRecord[] {
+  if (typeof localStorage === 'undefined') return [];
+  const raw = localStorage.getItem(AI_RECORD_KEY(user));
+  if (!raw) return [];
+  try {
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? (arr as AiAnalysisRecord[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function writeAiRecords(
+  user: string | undefined,
+  records: AiAnalysisRecord[],
+) {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(AI_RECORD_KEY(user), JSON.stringify(records));
+  } catch {
+    // 分析结果可能较大（含 JD 全文），超出配额时静默忽略
   }
 }

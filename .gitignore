@@ -28,5 +28,8 @@ yarn-error.log*
 .env.*
 !.env.example
 
+# 后端运行时数据（配额/用量 SQLite 等）
+backend/data/
+
 # local IDE project data
 .codebuddy/

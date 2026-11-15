@@ -6,11 +6,13 @@ import { useI18n } from '@/composables/useI18n';
 import ResumeRenderer from '@/components/ResumeRenderer.vue';
 import Toolbar from '@/components/editor/Toolbar.vue';
 import VersionHistoryPanel from '@/components/editor/VersionHistoryPanel.vue';
+import AiHistoryPanel from '@/components/editor/AiHistoryPanel.vue';
+import AiReviewDrawer from '@/components/editor/AiReviewDrawer.vue';
 import ToastHost from '@/components/ui/ToastHost.vue';
 import Icon from '@/components/Icon.vue';
 
 const store = useResumeStore();
-const { config, theme, template, loading, loadError, isEdit, query, historyOpen } = store;
+const { config, theme, template, loading, loadError, isEdit, query, historyOpen, aiPanelOpen, aiDrawerOpen } = store;
 const { lang, t } = useI18n();
 
 /** 主题色 -> CSS 变量 */
@@ -38,6 +40,9 @@ const githubLink = computed(
 <template>
   <div class="min-h-screen bg-gray-100">
     <ToastHost />
+
+    <!-- AI 分析抽屉：全局挂载，工具栏与左侧记录面板都可打开 -->
+    <AiReviewDrawer :visible="aiDrawerOpen" @close="store.closeAiDrawer()" />
 
     <!-- 顶部栏 -->
     <header
@@ -74,8 +79,8 @@ const githubLink = computed(
     <Toolbar v-if="isEdit" />
 
     <main class="flex items-start gap-3 p-3">
-      <!-- 左侧页签栏：点击展开/收起历史版本（页签式，始终可见） -->
-      <div class="no-print sticky top-[112px] z-20 flex">
+      <!-- 左侧页签栏：历史版本 / AI 分析记录，互斥展开（页签式，始终可见） -->
+      <div class="no-print sticky top-[112px] z-20 flex flex-col gap-2">
         <button
           class="flex w-[42px] flex-col items-center gap-1.5 rounded-xl border px-1 py-3 text-[12px] transition"
           :class="
@@ -87,12 +92,27 @@ const githubLink = computed(
           @click="store.toggleHistory()"
         >
           <Icon name="clock" size="18" />
-          <span class="[writing-mode:vertical-rl] tracking-[0.2em]">历史版本</span>
+          <span class="[writing-mode:vertical-rl] tracking-[0.2em]">{{ t('历史版本') }}</span>
+        </button>
+
+        <button
+          class="flex w-[42px] flex-col items-center gap-1.5 rounded-xl border px-1 py-3 text-[12px] transition"
+          :class="
+            aiPanelOpen
+              ? 'border-brand bg-brand/5 text-brand shadow-sm'
+              : 'border-gray-200 bg-white text-gray-500 hover:bg-gray-50'
+          "
+          :title="aiPanelOpen ? t('收起 AI 分析记录') : t('展开 AI 分析记录')"
+          @click="store.toggleAiPanel()"
+        >
+          <Icon name="sparkles" size="18" />
+          <span class="[writing-mode:vertical-rl] tracking-[0.2em]">{{ t('AI 分析记录') }}</span>
         </button>
       </div>
 
-      <!-- 历史版本面板（主界面与编辑态均常驻，可手动隐藏） -->
+      <!-- 左侧面板（互斥，主界面与编辑态均常驻，可手动隐藏） -->
       <VersionHistoryPanel v-if="historyOpen" />
+      <AiHistoryPanel v-if="aiPanelOpen" />
 
       <div class="flex flex-1 justify-center">
       <!-- 加载中 -->

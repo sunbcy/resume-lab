@@ -36,7 +36,7 @@ export interface ResumeConfig {
 
   /** 教育背景 */
   educationList?: Array<{
-    edu_time: [string | undefined, string | number];
+    edu_time?: string | [string | undefined, string | number];
     school: string;
     major?: string;
     academic_degree?: string;
@@ -46,7 +46,7 @@ export interface ResumeConfig {
   workExpList?: Array<{
     company_name: string;
     department_name: string;
-    work_time?: [string | undefined, string | number];
+    work_time?: string | [string | undefined, string | number];
     work_desc: string;
   }>;
 

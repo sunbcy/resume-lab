@@ -106,4 +106,141 @@ export const en_US: Record<string, string> = {
   已恢复到该版本: 'Restored to this version',
   已删除版本: 'Version deleted',
   收起: 'Collapse',
+
+  // 一键清空内容
+  清空内容: 'Clear all',
+  '清空全部简历内容，方便从零重写': 'Clear all resume content to start over',
+  '确定清空全部简历内容吗？此操作会覆盖本地缓存，历史版本不会被删除，可随时恢复。':
+    'Clear all resume content? This overwrites the local cache. Version history is kept and can be restored.',
+  已清空简历内容: 'All resume content cleared',
+
+  // AI 简历分析
+  'AI 分析': 'AI Review',
+  'AI 分析简历': 'AI Resume Review',
+  'AI 改写前备份': 'Before AI rewrite',
+  后端未就绪: 'Backend unavailable',
+  '无法连接后端 /api/ai/status，请先启动后端服务。':
+    'Cannot reach /api/ai/status. Please start the backend service.',
+  '未配置 AI 服务': 'AI service not configured',
+  '请在 backend/.env 中设置 AI_API_KEY、AI_BASE_URL、AI_MODEL 后重启后端，或设置同名环境变量。':
+    'Set AI_API_KEY, AI_BASE_URL and AI_MODEL in backend/.env (or as env vars), then restart the backend.',
+  '实时检索': 'Live search',
+  '招聘 JD': 'Job description',
+  '粘贴目标岗位的招聘 JD（可选，用于能力对齐与差距分析）':
+    'Paste the target JD (optional, used for skill gap analysis)',
+  '目标岗位 / 诉求': 'Target role / goal',
+  '如：游戏客户端开发工程师': 'e.g. Game Client Engineer',
+  行业: 'Industry',
+  '如：游戏': 'e.g. Gaming',
+  城市: 'City',
+  '如：深圳': 'e.g. Shenzhen',
+  时间窗: 'Time window',
+  分析能力: 'Capabilities',
+  简历润色: 'Polish',
+  术语规范: 'Terminology',
+  学习计划: 'Learning plan',
+  开始分析: 'Analyze',
+  '分析中…': 'Analyzing…',
+  重新分析: 'Analyze again',
+  '将脱敏后（手机号/邮箱打码、不发送头像）的简历发送给配置的模型服务。':
+    'A redacted resume (masked phone/email, no avatar) is sent to the configured model.',
+  '行业信息由实时检索提供；若检索失败会自动降级为模型通用知识。':
+    'Industry data comes from live search; falls back to model knowledge on failure.',
+  整体评价: 'Overall',
+  行业情报: 'Industry insights',
+  参考来源: 'Sources',
+  问题清单: 'Issues',
+  改写建议: 'Suggested rewrites',
+  全选: 'Select all',
+  全不选: 'Clear',
+  已选: 'Selected',
+  应用选中项: 'Apply selected',
+  '导出 Markdown': 'Export Markdown',
+  '应用前会自动保存一份历史版本，可在左侧「历史版本」中恢复。':
+    'A history version is saved automatically before applying, restorable from the left panel.',
+  暂无改写建议: 'No rewrites suggested',
+  已应用: 'Applied',
+  '原文已变更，跳过': 'Source changed, skipped',
+  改写理由: 'Reason',
+  '学习计划 / 专项提升': 'Learning plan / skill uplift',
+  目标岗位: 'Target role',
+  能力差距: 'Skill gaps',
+  能力项: 'Skill',
+  'JD 要求': 'JD requirement',
+  简历现状: 'Current resume',
+  缺口: 'Gap',
+  阶段安排: 'Stages',
+  可验收产出: 'Deliverable',
+  推荐资源: 'Resources',
+  未生成改写建议: 'No rewrites generated',
+  '请先勾选要应用的改写': 'Select at least one rewrite to apply',
+  已应用并保存改写前版本: 'Applied; pre-rewrite version saved',
+  '请至少选择一项分析能力': 'Select at least one capability',
+  取消分析: 'Cancel',
+  已取消分析: 'Analysis cancelled',
+  '本地大模型生成较慢，一次完整分析约需 1-3 分钟，请勿关闭页面。':
+    'Local LLM is slow; a full analysis takes about 1-3 minutes. Please keep this page open.',
+
+  // AI 分析记录（自动存档 / 左侧页签）
+  'AI 分析记录': 'AI Records',
+  '收起 AI 分析记录': 'Hide AI records',
+  '展开 AI 分析记录': 'Show AI records',
+  '每次分析完成后自动保存到本地，可按时间戳重新打开逐条应用改写。':
+    'Every analysis is saved locally. Reopen any record by timestamp and apply rewrites one by one.',
+  '导出全部记录备份': 'Export all records',
+  '暂无 AI 分析记录': 'No AI analysis records yet',
+  '条改写': 'rewrites',
+  '查看并应用改写': 'View & apply rewrites',
+  '恢复当时简历': 'Restore resume snapshot',
+  '确认恢复当时简历': 'Restore the resume as it was during this analysis?',
+  '存为历史版本': 'Save as version',
+  '已删除记录': 'Record deleted',
+  '已存为历史版本': 'Saved as a history version',
+  '已恢复当时的简历': 'Resume snapshot restored',
+  '恢复 AI 记录前备份': 'Before restoring AI record',
+  '已载入历史分析记录': 'Historical analysis loaded',
+  '分析结果已自动保存': 'Analysis saved automatically',
+  '本次分析已自动保存': 'This analysis is saved automatically',
+  '可在左侧「AI 分析记录」随时找回': 'Find it anytime in the left AI Records panel',
+  '查看模型原始输出': 'Show raw model output',
+
+  // AI 记录：明确区分「分析前 / 应用后」
+  '恢复分析前': 'Restore before',
+  '恢复应用后': 'Restore after',
+  '确认恢复分析前简历': 'Restore the resume as it was BEFORE applying AI rewrites?',
+  '确认恢复应用后简历': 'Restore the resume AFTER the AI rewrites were applied?',
+  '恢复该记录分析时（应用改写前）的简历': 'Restore the pre-rewrite resume from this record',
+  '恢复该记录应用改写后的简历': 'Restore the post-rewrite resume from this record',
+  '存应用后版本': 'Save post-rewrite version',
+  '存分析时版本': 'Save pre-rewrite version',
+  '把这次分析应用改写后的简历另存到「历史版本」，可在那里一键恢复':
+    'Save the post-rewrite resume into History so you can restore it from there',
+  '把这次分析时（应用改写前）的简历另存到「历史版本」':
+    'Save the pre-rewrite resume (as it was during analysis) into History',
+  '旧记录未保存应用后快照，将另存当前编辑区的简历':
+    'Older record has no post-rewrite snapshot; the current editor content will be saved',
+  '旧记录未保存应用后快照，已另存当前编辑区内容':
+    'Older record had no post-rewrite snapshot; saved the current editor content',
+  '由 AI 分析记录另存（应用改写后）': 'Saved from AI record (after rewrites)',
+  '由 AI 分析记录另存（分析时，未应用改写）': 'Saved from AI record (before rewrites)',
+  应用后: 'after rewrites',
+  分析时: 'before rewrites',
+  项: 'items',
+  '恢复应用后版本前备份': 'Before restoring post-rewrite version',
+  '已恢复分析前的简历': 'Pre-rewrite resume restored',
+  '已恢复应用后的简历': 'Post-rewrite resume restored',
+  '该记录尚未保存应用后快照，请先点「存应用后版本」生成快照':
+    'This record has no post-rewrite snapshot. Click "Save post-rewrite version" first.',
+
+  // 额度条
+  '本地开发模式：未接入云端计费，不限制分析次数':
+    'Local dev mode (no cloud billing): unlimited analyses',
+  '通行证生效中': '24h pass active',
+  '剩余': 'left',
+  '次': 'uses',
+  '到期': 'expires',
+  '免费额度': 'Free quota',
+  '今日剩余': 'left today',
+  '已用完，开通 24 小时通行证后继续使用':
+    'Used up. Activate the 24-hour pass to continue.',
 };

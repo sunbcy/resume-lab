@@ -10,8 +10,27 @@ import { DEFAULT_RESUME, DEFAULT_THEME } from '@/config/defaultResume';
 import { DEFAULT_TEMPLATE } from '@/config/templates';
 import { getDefaultTitleNameMap } from '@/config/titles';
 import { customAssign, omitLocales } from '@/utils/customAssign';
-import { readLocalConfig, writeLocalConfig, readVersions, writeVersions, readHistoryOpen, writeHistoryOpen } from '@/utils/storage';
+import {
+  readLocalConfig,
+  writeLocalConfig,
+  readVersions,
+  writeVersions,
+  readHistoryOpen,
+  writeHistoryOpen,
+  readSidePanel,
+  writeSidePanel,
+  readAiRecords,
+  writeAiRecords,
+} from '@/utils/storage';
+import type { SidePanel } from '@/utils/storage';
 import { throttle } from '@/utils/throttle';
+import { applyRewrites } from '@/utils/aiPath';
+import type {
+  AiAnalysisRecord,
+  AiRewrite,
+  AiReviewResult,
+  AiSection,
+} from '@/api/ai';
 import { fetchRemoteResume } from '@/api/resume';
 import { useI18n } from './useI18n';
 import { useQuery } from './useQuery';
@@ -224,16 +243,65 @@ function importJson(text: string) {
   persist();
 }
 
+/**
+ * 一键清空简历内容（用于从零重写）。
+ * 保留：模块结构、自定义模块标题、主题/模板、历史版本；
+ * 清空：头像图片、个人信息、自我介绍及所有列表模块条目。
+ * 立即覆盖本地缓存，避免刷新后远程旧简历重新载入。
+ */
+function clearContent() {
+  const blank: ResumeConfig = {
+    avatar: { ...(config.value.avatar ?? {}), src: undefined },
+    profile: { name: '' },
+    aboutme: { aboutme_desc: '' },
+    educationList: [],
+    workExpList: [],
+    projectList: [],
+    skillList: [],
+    awardList: [],
+    workList: [],
+    titleNameMap: config.value.titleNameMap,
+  };
+  originalConfig.value = blank;
+  apply(blank);
+  writeLocalConfig(query.user, config.value);
+  toast.success(t('已清空简历内容'));
+}
+
+/** 应用 AI 改写：先自动保存「改写前」版本快照，再写回配置，随时可回滚 */
+function applyAiRewrites(rewrites: AiRewrite[]): number {
+  const { config: next, applied } = applyRewrites(config.value, rewrites);
+  if (!applied) return 0;
+  loadVersions();
+  saveVersion(`${t('AI 改写前备份')} ${formatTs(Date.now())}`);
+  apply(next);
+  persist();
+  return applied;
+}
+
 const isEdit = computed(() => mode.value === 'edit');
+
+/* ============ 左侧页签（历史版本 / AI 分析记录，互斥） ============ */
+const sidePanel = ref<SidePanel>(
+  readSidePanel() ?? (readHistoryOpen() ? 'history' : 'none'),
+);
+function setSidePanel(next: SidePanel) {
+  sidePanel.value = next;
+  writeSidePanel(next);
+  writeHistoryOpen(next !== 'none'); // 兼容旧偏好 key
+}
+/** 历史版本面板是否展开（主界面与编辑态均生效，偏好持久化，默认常驻展开） */
+const historyOpen = computed(() => sidePanel.value === 'history');
+const aiPanelOpen = computed(() => sidePanel.value === 'ai');
+function toggleHistory() {
+  setSidePanel(historyOpen.value ? 'none' : 'history');
+}
+function toggleAiPanel() {
+  setSidePanel(aiPanelOpen.value ? 'none' : 'ai');
+}
 
 /* ============ 历史版本（localStorage，按 user 隔离） ============ */
 const versions = ref<ResumeVersion[]>([]);
-/** 历史版本面板是否展开（主界面与编辑态均生效，偏好持久化，默认常驻展开） */
-const historyOpen = ref(readHistoryOpen());
-function toggleHistory() {
-  historyOpen.value = !historyOpen.value;
-  writeHistoryOpen(historyOpen.value);
-}
 
 /** 本地时间格式化（YYYY-MM-DD HH:mm），用于版本默认名与列表展示 */
 function formatTs(ts: number): string {
@@ -275,7 +343,7 @@ function restoreVersion(id: string) {
   theme.value = JSON.parse(JSON.stringify(v.theme));
   apply(v.config);
   persist();
-  toast.success(t('已恢复到该版本'));
+  toast.success(`${t('已恢复到该版本')}：${v.name}`);
 }
 
 function deleteVersion(id: string) {
@@ -292,6 +360,168 @@ function togglePin(id: string) {
     (a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.createdAt - a.createdAt,
   );
   writeVersions(query.user, versions.value);
+}
+
+/* ============ AI 分析记录（分析完成即自动存档，按 user 隔离） ============ */
+const aiRecords = ref<AiAnalysisRecord[]>([]);
+const aiDrawerOpen = ref(false);
+/** 从左侧记录列表点「查看」时，待抽屉载入的记录 */
+const pendingAiRecord = ref<AiAnalysisRecord | null>(null);
+
+type AiRecordInput = {
+  jd: string;
+  goal: string;
+  industry: string;
+  city: string;
+  window: string;
+  lang: string;
+  sections: AiSection[];
+};
+
+function loadAiRecords() {
+  aiRecords.value = readAiRecords(query.user);
+}
+
+function saveAiRecord(
+  input: AiRecordInput,
+  result: AiReviewResult,
+  configSnapshot: ResumeConfig,
+): AiAnalysisRecord {
+  loadAiRecords();
+  const now = Date.now();
+  const record: AiAnalysisRecord = {
+    id: `${now}-${Math.random().toString(36).slice(2, 8)}`,
+    createdAt: now,
+    name: `${t('AI 分析')} ${formatTs(now)}`,
+    input: { ...input },
+    result: JSON.parse(JSON.stringify(result)),
+    configSnapshot: JSON.parse(JSON.stringify(configSnapshot)),
+    appliedIds: [],
+  };
+  // 置顶的永远保留；其余按上限裁剪，避免 localStorage 膨胀
+  const MAX = 50;
+  const merged = [record, ...aiRecords.value];
+  const pinned = merged.filter(r => r.pinned);
+  const unpinned = merged.filter(r => !r.pinned).slice(0, MAX);
+  aiRecords.value = [...pinned, ...unpinned];
+  writeAiRecords(query.user, aiRecords.value);
+  return record;
+}
+
+function deleteAiRecord(id: string) {
+  aiRecords.value = aiRecords.value.filter(r => r.id !== id);
+  writeAiRecords(query.user, aiRecords.value);
+  toast.success(t('已删除记录'));
+}
+
+function toggleAiRecordPin(id: string) {
+  const r = aiRecords.value.find(x => x.id === id);
+  if (!r) return;
+  r.pinned = !r.pinned;
+  aiRecords.value = [...aiRecords.value].sort(
+    (a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.createdAt - a.createdAt,
+  );
+  writeAiRecords(query.user, aiRecords.value);
+}
+
+/** 回写已应用的改写 id，并保存「应用后」的简历快照 */
+function updateAiRecordApplied(
+  id: string,
+  appliedIds: string[],
+  appliedConfig?: ResumeConfig,
+) {
+  loadAiRecords();
+  const r = aiRecords.value.find(x => x.id === id);
+  if (!r) return;
+  r.appliedIds = [...appliedIds];
+  if (appliedConfig) {
+    r.appliedConfigSnapshot = JSON.parse(JSON.stringify(appliedConfig));
+  }
+  writeAiRecords(query.user, aiRecords.value);
+}
+
+/** 恢复「分析时（应用改写前）」的简历到编辑区（恢复前自动备份当前内容） */
+function restoreAiRecord(id: string) {
+  const r = aiRecords.value.find(x => x.id === id);
+  if (!r) return;
+  loadVersions();
+  saveVersion(`${t('恢复 AI 记录前备份')} ${formatTs(Date.now())}`);
+  apply(JSON.parse(JSON.stringify(r.configSnapshot)));
+  persist();
+  toast.success(t('已恢复分析前的简历'));
+}
+
+/** 恢复「应用改写后」的简历（仅当记录保存了该快照） */
+function restoreAiRecordApplied(id: string): boolean {
+  const r = aiRecords.value.find(x => x.id === id);
+  if (!r) return false;
+  const target = r.appliedConfigSnapshot;
+  if (!target) {
+    toast.warn(t('该记录尚未保存应用后快照，请先点「存应用后版本」生成快照'));
+    return false;
+  }
+  loadVersions();
+  saveVersion(`${t('恢复应用后版本前备份')} ${formatTs(Date.now())}`);
+  apply(JSON.parse(JSON.stringify(target)));
+  persist();
+  toast.success(t('已恢复应用后的简历'));
+  return true;
+}
+
+/**
+ * 把该记录对应的简历另存进「历史版本」。
+ * 已应用过改写 → 存「应用后」快照；未应用 → 存「分析时」快照。
+ * 老记录缺 appliedConfigSnapshot 时退化为当前编辑区内容，并在 note 中说明。
+ */
+function saveAiRecordAsVersion(id: string) {
+  const r = aiRecords.value.find(x => x.id === id);
+  if (!r) return;
+  loadVersions();
+  const hasApplied = r.appliedIds.length > 0;
+  const legacy = hasApplied && !r.appliedConfigSnapshot;
+  const targetConfig = hasApplied
+    ? (r.appliedConfigSnapshot ?? config.value)
+    : r.configSnapshot;
+  const stateLabel = hasApplied ? t('应用后') : t('分析时');
+  const note = legacy
+    ? t('旧记录未保存应用后快照，已另存当前编辑区内容')
+    : hasApplied
+      ? t('由 AI 分析记录另存（应用改写后）')
+      : t('由 AI 分析记录另存（分析时，未应用改写）');
+  const snapshot: ResumeVersion = {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    createdAt: Date.now(),
+    name: `${r.name} · ${stateLabel}${hasApplied ? ` (${r.appliedIds.length} ${t('项')})` : ''}`,
+    note,
+    pinned: false,
+    template: template.value,
+    theme: JSON.parse(JSON.stringify(theme.value)),
+    config: JSON.parse(JSON.stringify(targetConfig)),
+  };
+  versions.value = [snapshot, ...versions.value].slice(0, 100);
+  writeVersions(query.user, versions.value);
+
+  // 自愈老记录：补写应用后快照，之后「恢复应用后」也能用于这条记录
+  if (legacy) {
+    loadAiRecords();
+    const current = aiRecords.value.find(x => x.id === id);
+    if (current) {
+      current.appliedConfigSnapshot = JSON.parse(JSON.stringify(config.value));
+      writeAiRecords(query.user, aiRecords.value);
+    }
+  }
+  toast.success(`${t('已存为历史版本')}：${stateLabel}`);
+}
+
+function openAiDrawer(record?: AiAnalysisRecord | null) {
+  if (record) pendingAiRecord.value = record;
+  aiDrawerOpen.value = true;
+}
+function closeAiDrawer() {
+  aiDrawerOpen.value = false;
+}
+function consumePendingAiRecord() {
+  pendingAiRecord.value = null;
 }
 
 export function useResumeStore() {
@@ -322,6 +552,8 @@ export function useResumeStore() {
     setLanguage,
     exportJson,
     importJson,
+    clearContent,
+    applyAiRewrites,
     versions,
     loadVersions,
     saveVersion,
@@ -330,5 +562,21 @@ export function useResumeStore() {
     togglePin,
     historyOpen,
     toggleHistory,
+    aiPanelOpen,
+    toggleAiPanel,
+    aiRecords,
+    loadAiRecords,
+    saveAiRecord,
+    deleteAiRecord,
+    toggleAiRecordPin,
+    updateAiRecordApplied,
+    restoreAiRecord,
+    restoreAiRecordApplied,
+    saveAiRecordAsVersion,
+    aiDrawerOpen,
+    pendingAiRecord,
+    openAiDrawer,
+    closeAiDrawer,
+    consumePendingAiRecord,
   };
 }

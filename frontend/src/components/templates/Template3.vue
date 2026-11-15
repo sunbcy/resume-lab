@@ -28,8 +28,13 @@ const workList = computed(() => props.value.workList ?? []);
 const color = computed(() => props.theme.color);
 const iconStyle = computed(() => ({ color: color.value, opacity: 0.85 }));
 
-const timeRange = (start?: string, end?: string | number) =>
-  `${start ?? ''}${end ? ` ~ ${end}` : ` ${t('至今')}`}`;
+/** 兼容字符串（如 "2022-至今"）与数组（如 ["2018.06", ""]）两种时间格式 */
+const timeRange = (time?: string | [string | undefined, string | number]) => {
+  if (typeof time === 'string') return time;
+  const [start, end] = time ?? [];
+  if (!start && !end) return '';
+  return `${start ?? ''}${end ? ` ~ ${end}` : ` ${t('至今')}`}`;
+};
 
 const openLink = (url?: string) => url && window.open(url, '_blank');
 </script>
@@ -115,7 +120,7 @@ const openLink = (url?: string) => url && window.open(url, '_blank');
                 </span>
               </span>
               <span class="float-right text-black/45">
-                {{ timeRange(edu.edu_time?.[0], edu.edu_time?.[1]) }}
+                {{ timeRange(edu.edu_time) }}
               </span>
             </div>
           </div>
@@ -236,7 +241,7 @@ const openLink = (url?: string) => url && window.open(url, '_blank');
                 </span>
               </b>
               <span class="text-[12px] font-light text-black/45">
-                {{ timeRange(work.work_time?.[0], work.work_time?.[1]) }}
+                {{ timeRange(work.work_time) }}
               </span>
             </div>
             <div class="white-space-pre">{{ work.work_desc }}</div>

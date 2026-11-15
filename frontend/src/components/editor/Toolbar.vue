@@ -45,6 +45,13 @@ async function onFileChange(e: Event) {
     input.value = '';
   }
 }
+
+function clearContent() {
+  const message = t(
+    '确定清空全部简历内容吗？此操作会覆盖本地缓存，历史版本不会被删除，可随时恢复。',
+  );
+  if (window.confirm(message)) store.clearContent();
+}
 </script>
 
 <template>
@@ -82,11 +89,27 @@ async function onFileChange(e: Event) {
       />
 
       <button
+        class="flex items-center gap-1 rounded border border-brand px-3 py-2 text-[13px] text-brand hover:bg-brand/5"
+        @click="store.openAiDrawer()"
+      >
+        <Icon name="sparkles" size="14" />{{ t('AI 分析') }}
+      </button>
+
+      <button
+        class="flex items-center gap-1 rounded border border-red-300 px-3 py-2 text-[13px] text-red-600 hover:bg-red-50"
+        :title="t('清空全部简历内容，方便从零重写')"
+        @click="clearContent"
+      >
+        <Icon name="trash" size="14" />{{ t('清空内容') }}
+      </button>
+
+      <button
         class="flex items-center gap-1 rounded bg-brand px-3 py-2 text-[13px] text-white hover:opacity-90"
         @click="printResume"
       >
         <Icon name="print" size="14" />{{ t('PDF 下载') }}
       </button>
+
     </div>
   </div>
 </template>

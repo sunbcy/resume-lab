@@ -95,7 +95,11 @@ function doRestore(id: string) {
             </div>
           </div>
           <div class="mt-2 flex items-center gap-3 border-t border-gray-100 pt-2">
-            <button class="text-[12px] text-brand hover:underline" @click="doRestore(v.id)">
+            <button
+              class="text-[12px] text-brand hover:underline"
+              :title="v.name"
+              @click="doRestore(v.id)"
+            >
               <Icon name="eye" size="12" class="mr-0.5" />{{ t('恢复') }}
             </button>
             <button
