@@ -80,10 +80,82 @@ DEEPSEEK_BASE_URL = os.getenv(
 ).rstrip("/")
 AI_FREE_MODEL = os.getenv("AI_FREE_MODEL", "deepseek-flash")
 AI_PAID_MODEL = os.getenv("AI_PAID_MODEL", "deepseek-v4-pro")
+# P3 月订阅模型，默认与 Pro 一致；如供应商有更高档模型可单独指定
+AI_PRO_MODEL = os.getenv("AI_PRO_MODEL", AI_PAID_MODEL)
+AI_MAX_MODEL = os.getenv("AI_MAX_MODEL", AI_PAID_MODEL)
 AI_CLOUD_TIMEOUT = float(os.getenv("AI_CLOUD_TIMEOUT", "120"))
 
 # 管理接口令牌（发放 24h 通行证 / 兑换码核销）；未配置时接口自动禁用
 ADMIN_TOKEN = os.getenv("ADMIN_TOKEN", "")
+
+# ==================== P1 邮箱验证码登录 ====================
+# 默认启用；未配 SMTP 时走 dev 模式（验证码写入后端日志，不阻断开发）
+AUTH_ENABLED = os.getenv("AUTH_ENABLED", "true").strip().lower() in ("1", "true", "yes")
+# dev 模式下是否在响应中直接回显验证码（方便无 SMTP 自测；生产务必保持 false）
+AUTH_DEV_CODE = os.getenv("AUTH_DEV_CODE", "").strip().lower() in ("1", "true", "yes")
+# 验证码哈希盐：生产环境应设置为固定随机值，否则重启后旧验证码失效（影响很小）
+AUTH_CODE_SALT = os.getenv("AUTH_CODE_SALT", "")
+SMTP_HOST = os.getenv("SMTP_HOST", "")
+SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
+SMTP_USER = os.getenv("SMTP_USER", "")
+SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
+SMTP_FROM = os.getenv("SMTP_FROM", "")
+
+# ==================== P1 GitHub OAuth ====================
+GITHUB_CLIENT_ID = os.getenv("GITHUB_CLIENT_ID", "")
+GITHUB_CLIENT_SECRET = os.getenv("GITHUB_CLIENT_SECRET", "")
+# 回调地址必须与 GitHub OAuth App 中填写完全一致
+GITHUB_CALLBACK_URL = os.getenv(
+    "GITHUB_CALLBACK_URL", "http://localhost:5173/api/auth/github/callback"
+)
+# 授权成功后跳回前端的地址（token 通过 URL fragment 传递，不进服务器日志）
+FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")
+
+# ==================== P1 成本计价 ====================
+# 覆盖默认价格表：{"deepseek-chat":{"input":0.27,"output":1.10}}
+PRICING_JSON = os.getenv("PRICING_JSON", "")
+
+# ==================== P3 多档位 / 月订阅 ====================
+# 覆盖内置档位表：{"pro_monthly":{"priceCny":49,"monthlyUses":300,"model":"deepseek-v4-pro","search":true}}
+PLANS_JSON = os.getenv("PLANS_JSON", "")
+# 是否需要管理员审核订单（false = 模拟支付回调后即时生效，用于内测）
+ORDER_REQUIRE_APPROVAL = os.getenv("ORDER_REQUIRE_APPROVAL", "").strip().lower() in (
+    "1", "true", "yes"
+)
+
+# ==================== 真实支付渠道 ====================
+# mock = 本地模拟（默认，内测）；paddle = Paddle Billing（个人开发者友好，支持支付宝/微信）
+PAYMENT_PROVIDER = os.getenv("PAYMENT_PROVIDER", "mock").strip().lower()
+PADDLE_API_KEY = os.getenv("PADDLE_API_KEY", "")
+PADDLE_WEBHOOK_SECRET = os.getenv("PADDLE_WEBHOOK_SECRET", "")
+PADDLE_SANDBOX = os.getenv("PADDLE_SANDBOX", "true").strip().lower() in (
+    "1", "true", "yes"
+)
+# 支付成功后前端跳回的地址（带 order_no 查询参数）
+PAYMENT_RETURN_URL = os.getenv("PAYMENT_RETURN_URL", "http://localhost:5173").rstrip("/")
+
+# ==================== P2 公共安全 ====================
+# CORS 允许的来源（逗号分隔）；留空则本机开发放行 localhost:5173，生产必须显式配置
+_cors = [x.strip() for x in os.getenv("CORS_ORIGINS", "").split(",") if x.strip()]
+CORS_ORIGINS = _cors or ["http://localhost:5173", "http://127.0.0.1:5173"]
+# Host 白名单，留空不校验；生产填域名，如 yourdomain.com
+ALLOWED_HOSTS = [x.strip() for x in os.getenv("ALLOWED_HOSTS", "").split(",") if x.strip()]
+# 是否信任 X-Forwarded-For（仅在反代正确设置时开启）
+TRUST_PROXY_HEADERS = os.getenv("TRUST_PROXY_HEADERS", "").strip().lower() in (
+    "1", "true", "yes"
+)
+MAX_BODY_BYTES = int(os.getenv("MAX_BODY_BYTES", str(2 * 1024 * 1024)))  # 2MB
+RATE_LIMIT_ENABLED = os.getenv("RATE_LIMIT_ENABLED", "true").strip().lower() in (
+    "1", "true", "yes"
+)
+RATE_WINDOW_SECONDS = int(os.getenv("RATE_WINDOW_SECONDS", "60"))
+RATE_GLOBAL = int(os.getenv("RATE_GLOBAL", "120"))
+RATE_AUTH = int(os.getenv("RATE_AUTH", "30"))
+RATE_AUTH_CODE = int(os.getenv("RATE_AUTH_CODE", "5"))
+RATE_AI = int(os.getenv("RATE_AI", "20"))
+RATE_AI_REVIEW = int(os.getenv("RATE_AI_REVIEW", "10"))
+RATE_SYNC = int(os.getenv("RATE_SYNC", "60"))
+RATE_ADMIN = int(os.getenv("RATE_ADMIN", "20"))
 
 # 实时行业检索：tavily（需 TAVILY_API_KEY）/ ddg（无需 key，best-effort）/ none
 SEARCH_PROVIDER = os.getenv("SEARCH_PROVIDER", "ddg").strip().lower()

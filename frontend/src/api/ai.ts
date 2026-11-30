@@ -1,4 +1,10 @@
 import type { ResumeConfig } from '@/types/resume';
+import { getAuthToken } from './auth';
+
+function authHeader(): Record<string, string> {
+  const token = getAuthToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
 
 export type AiSection = 'polish' | 'glossary' | 'plan';
 
@@ -161,6 +167,7 @@ export async function reviewResume(
     headers: {
       'Content-Type': 'application/json',
       ...(deviceId ? { 'X-Device-Id': deviceId } : {}),
+      ...authHeader(),
     },
     body: JSON.stringify(payload),
     signal,
@@ -181,7 +188,10 @@ export async function reviewResume(
 export async function fetchQuota(deviceId: string): Promise<QuotaInfo | null> {
   try {
     const res = await fetch('/api/ai/quota', {
-      headers: deviceId ? { 'X-Device-Id': deviceId } : undefined,
+      headers: {
+        ...(deviceId ? { 'X-Device-Id': deviceId } : {}),
+        ...authHeader(),
+      },
     });
     return res.ok ? ((await res.json()) as QuotaInfo) : null;
   } catch {

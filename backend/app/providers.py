@@ -59,6 +59,29 @@ PAID = ProviderProfile(
     search=True,
 )
 
+# P3 月订阅档：Pro/Max 默认同 Pro 模型，可用 AI_PRO_MODEL / AI_MAX_MODEL 区分
+PRO = ProviderProfile(
+    name="cloud-pro",
+    base_url=config.DEEPSEEK_BASE_URL,
+    api_key=config.DEEPSEEK_API_KEY,
+    model=config.AI_PRO_MODEL,
+    timeout=config.AI_CLOUD_TIMEOUT,
+    no_think=False,
+    json_mode=True,
+    search=True,
+)
+
+MAX = ProviderProfile(
+    name="cloud-max",
+    base_url=config.DEEPSEEK_BASE_URL,
+    api_key=config.DEEPSEEK_API_KEY,
+    model=config.AI_MAX_MODEL,
+    timeout=config.AI_CLOUD_TIMEOUT,
+    no_think=False,
+    json_mode=True,
+    search=True,
+)
+
 
 def cloud_ready() -> bool:
     return bool(config.DEEPSEEK_API_KEY)
@@ -68,7 +91,13 @@ def get_profile(tier: str) -> ProviderProfile:
     """按额度档位选模型；未配置云端 key 时回退本地（仅开发/自用）"""
     if not cloud_ready():
         return LOCAL
-    return PAID if tier == "paid" else FREE
+    if tier == "paid":
+        return PAID
+    if tier == "pro":
+        return PRO
+    if tier == "max":
+        return MAX
+    return FREE
 
 
 def status() -> Dict[str, Any]:

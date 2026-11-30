@@ -243,4 +243,119 @@ export const en_US: Record<string, string> = {
   '今日剩余': 'left today',
   '已用完，开通 24 小时通行证后继续使用':
     'Used up. Activate the 24-hour pass to continue.',
+
+  // P1 邮箱登录
+  邮箱登录: 'Email sign in',
+  '邮箱登录未启用，请联系管理员在后端配置 AUTH_ENABLED。':
+    'Email sign-in is disabled. Ask the admin to set AUTH_ENABLED on the backend.',
+  '已登录': 'Signed in',
+  '身份标识': 'Identity',
+  '登录后，AI 分析额度将按邮箱累计，不受浏览器设备限制。':
+    'Once signed in, your AI quota is tied to your email, not this browser.',
+  '退出登录': 'Sign out',
+  '已退出登录': 'Signed out',
+  '输入邮箱获取验证码，登录后 AI 分析额度与邮箱绑定，可跨设备使用。':
+    'Enter your email to get a code. Your AI quota then follows your email across devices.',
+  '当前为开发模式（未配置 SMTP）：验证码写入后端日志，不会真的发邮件。':
+    'Dev mode (no SMTP): the code is written to the backend log; no real email is sent.',
+  '邮箱地址': 'Email address',
+  '如：you@example.com': 'e.g. you@example.com',
+  '6 位验证码': '6-digit code',
+  获取验证码: 'Send code',
+  '开发模式验证码': 'Dev code',
+  登录: 'Sign in',
+  登录中: 'Signing in…',
+  登录成功: 'Signed in successfully',
+  '请输入正确的邮箱地址': 'Enter a valid email address',
+  '请输入 6 位数字验证码': 'Enter the 6-digit code',
+  '请稍后再发送验证码': 'Please wait before sending another code',
+  '验证码已发送，请查收邮件': 'Code sent. Check your inbox.',
+  '开发模式：验证码已写入后端日志': 'Dev mode: code written to the backend log',
+  '开发模式验证码：{code}': 'Dev code: {code}',
+  '已登录账号': 'Signed-in account',
+  '登录以绑定 AI 分析额度': 'Sign in to bind your AI quota',
+
+  // P1 兑换码
+  '兑换码开通通行证': 'Redeem a code for a 24h pass',
+  兑换码: 'Redeem code',
+  兑换: 'Redeem',
+  '兑换中': 'Redeeming…',
+  '请输入兑换码': 'Enter a redeem code',
+  '该兑换码已兑换过，额度不会重复发放': 'This code was already redeemed; no extra quota was granted',
+  '兑换成功：已开通 24 小时通行证（{n} 次）':
+    'Redeemed: 24-hour pass activated ({n} uses)',
+  '每个兑换码仅可兑换一次，开通后 24 小时内可额外使用通行证次数。':
+    'Each code can be redeemed once per account and adds pass uses for 24 hours.',
+
+  // P1 GitHub OAuth
+  '使用 GitHub 登录': 'Sign in with GitHub',
+  '跳转中': 'Redirecting…',
+  '或使用邮箱': 'or use email',
+  'GitHub 登录成功': 'Signed in with GitHub',
+
+  // P2 云端同步
+  云端同步: 'Cloud sync',
+  '上传到云端': 'Upload to cloud',
+  '上传中': 'Uploading…',
+  '从云端恢复': 'Restore from cloud',
+  '拉取中': 'Downloading…',
+  '已同步到云端': 'Synced to cloud',
+  '已从云端恢复': 'Restored from cloud',
+  '从云端拉取会覆盖当前简历、历史版本与 AI 记录，确定继续？':
+    'Restoring from cloud overwrites your current resume, history and AI records. Continue?',
+  '把简历、历史版本与 AI 分析记录备份到你的账号；恢复会覆盖本地数据。':
+    'Back up your resume, version history and AI records to your account. Restoring overwrites local data.',
+
+  // P3 多档位 / 订阅 / 订单 / 发票 / 看板
+  订阅: 'Plans',
+  看板: 'Dashboard',
+  '订阅与档位': 'Plans & billing',
+  '当前档位': 'Current plan',
+  '免费版': 'Free',
+  '到期时间': 'Expires at',
+  '登录后查看订阅与订单': 'Sign in to view your plan and orders',
+  免费: 'Free',
+  '/月': '/mo',
+  '/次': '/use',
+  '选择此档位': 'Choose plan',
+  '处理中': 'Processing…',
+  '订单已创建': 'Order created',
+  '我的订单': 'My orders',
+  '模拟支付': 'Simulate payment',
+  '该订单已支付': 'Order already paid',
+  '支付成功，权益已开通': 'Paid; quota activated',
+  '申请发票': 'Request invoice',
+  '发票抬头': 'Invoice title',
+  '税号（可选）': 'Tax number (optional)',
+  '接收邮箱': 'Recipient email',
+  '提交申请': 'Submit',
+  '请选择订单并填写发票抬头与接收邮箱': 'Select an order and fill in the title and email',
+  '发票申请已提交：{no}': 'Invoice requested: {no}',
+  '我的发票': 'My invoices',
+  '当前为内测骨架：支付由「模拟支付」按钮触发，未接入真实支付渠道。':
+    'Beta skeleton: payment is simulated; no real payment gateway is connected.',
+  '运营看板': 'Operations dashboard',
+  '管理令牌 ADMIN_TOKEN': 'Admin token (ADMIN_TOKEN)',
+  查询: 'Query',
+  '请输入管理令牌': 'Enter the admin token',
+  '付费订单': 'Paid orders',
+  '收入（元）': 'Revenue (CNY)',
+  '活跃用户': 'Active users',
+  'API 成本（美元）': 'API cost (USD)',
+  '订阅分布': 'Subscriptions',
+  '暂无有效订阅': 'No active subscriptions',
+  '每日趋势': 'Daily trend',
+  '暂无调用数据': 'No usage data',
+  '发票状态': 'Invoice status',
+  '暂无发票申请': 'No invoice requests',
+  '输入管理令牌并查询以查看运营数据': 'Enter the admin token and query to view metrics',
+  天: 'days',
+
+  // 真实支付
+  '继续支付': 'Continue payment',
+  '该订单暂无支付链接，请重新下单': 'No payment link for this order; please place a new one',
+  '通过 Paddle 安全支付，支持支付宝 / 微信；支付完成后会自动开通权益。':
+    'Secure checkout via Paddle (Alipay / WeChat). Your quota activates automatically after payment.',
+  '当前为内测模式：支付由「模拟支付」按钮触发，未接入真实支付渠道。':
+    'Beta mode: payment is simulated; no real gateway is connected.',
 };

@@ -107,6 +107,17 @@ def init_db() -> None:
         )
 
 
+def _tier_for_kind(kind: str) -> str:
+    """权益 kind -> 模型档位：sub_pro_monthly -> pro，sub_max_monthly -> max，其余 -> paid"""
+    if not kind:
+        return "paid"
+    if "max" in kind:
+        return "max"
+    if "pro" in kind:
+        return "pro"
+    return "paid"
+
+
 def normalize_subject(raw: Optional[str], fallback: str = "") -> str:
     """校验并规范化身份标识；无有效值时按 fallback（IP+UA 摘要）生成共享标识"""
     value = (raw or "").strip()
@@ -125,7 +136,7 @@ def get_quota(subject: str) -> Dict[str, Any]:
             (subject, now - WINDOW_SECONDS),
         ).fetchone()[0]
         ent = conn.execute(
-            "SELECT id, expires_at, remaining FROM entitlements "
+            "SELECT id, kind, expires_at, remaining FROM entitlements "
             "WHERE subject=? AND revoked=0 AND expires_at>? AND remaining>0 "
             "ORDER BY expires_at DESC LIMIT 1",
             (subject, now),
@@ -136,7 +147,7 @@ def get_quota(subject: str) -> Dict[str, Any]:
         ).fetchone()[0]
 
     return {
-        "tier": "paid" if ent else "free",
+        "tier": _tier_for_kind(ent["kind"]) if ent else "free",
         "freeLimit": FREE_LIMIT,
         "freeUsed": min(free_used, FREE_LIMIT),
         "freeRemaining": max(0, FREE_LIMIT - free_used),
@@ -165,7 +176,7 @@ def consume(subject: str) -> Dict[str, Any]:
             }
 
         ent = conn.execute(
-            "SELECT id, expires_at, remaining FROM entitlements "
+            "SELECT id, kind, expires_at, remaining FROM entitlements "
             "WHERE subject=? AND revoked=0 AND expires_at>? AND remaining>0 "
             "ORDER BY expires_at DESC LIMIT 1",
             (subject, now),
@@ -178,7 +189,8 @@ def consume(subject: str) -> Dict[str, Any]:
             )
             if updated.rowcount != 1:
                 return {"allowed": False, "reason": "pass_exhausted"}
-            tier, ent_id = "paid", ent["id"]
+            # P3 月订阅按 kind 映射到 pro/max 档，24h 通行证的 sub 计划也走对应档位
+            tier, ent_id = _tier_for_kind(ent["kind"]), ent["id"]
         else:
             used = conn.execute(
                 "SELECT COUNT(*) FROM usage_events "
@@ -247,17 +259,90 @@ def record_usage(
         )
 
 
+def grant_pass_in(
+    conn: Any,
+    subject: str,
+    seconds: int = PASS_SECONDS,
+    limit: int = PASS_LIMIT,
+    kind: str = "pass_24h",
+) -> int:
+    """在调用方事务内发放权益（供 P3 订单支付回调原子地发放通行证/月订阅）"""
+    now = int(time.time())
+    cursor = conn.execute(
+        "INSERT INTO entitlements(subject, kind, created_at, expires_at, remaining) "
+        "VALUES(?, ?, ?, ?, ?)",
+        (subject, kind, now, now + seconds, limit),
+    )
+    return cursor.lastrowid
+
+
 def grant_pass(
     subject: str,
     seconds: int = PASS_SECONDS,
     limit: int = PASS_LIMIT,
+    kind: str = "pass_24h",
 ) -> Dict[str, Any]:
-    """开通 24h 通行证（P1 支付回调 / 兑换码核销调用，P0 用管理接口验证）"""
+    """开通通行证 / 月订阅权益（kind 见 billing 档位）"""
+    with _tx() as conn:
+        grant_pass_in(conn, subject, seconds, limit, kind=kind)
+    return get_quota(subject)
+
+
+def usage_summary(days: int = 30) -> Dict[str, Any]:
+    """按档位/模型聚合成本与 token，供内测阶段核算（管理接口调用）"""
+    since = int(time.time()) - max(1, min(int(days), 365)) * 86400
+    with _read() as conn:
+        totals = conn.execute(
+            "SELECT COUNT(*) AS calls, SUM(ok) AS ok_calls, "
+            "COALESCE(SUM(input_tokens),0) AS input_tokens, "
+            "COALESCE(SUM(output_tokens),0) AS output_tokens, "
+            "COALESCE(SUM(cost_usd),0) AS cost_usd "
+            "FROM usage_logs WHERE ts>?",
+            (since,),
+        ).fetchone()
+        by_model = conn.execute(
+            "SELECT model, tier, COUNT(*) AS calls, "
+            "COALESCE(SUM(input_tokens),0) AS input_tokens, "
+            "COALESCE(SUM(output_tokens),0) AS output_tokens, "
+            "COALESCE(SUM(cost_usd),0) AS cost_usd "
+            "FROM usage_logs WHERE ts>? GROUP BY model, tier ORDER BY cost_usd DESC",
+            (since,),
+        ).fetchall()
+    return {
+        "days": days,
+        "calls": totals["calls"],
+        "okCalls": totals["ok_calls"] or 0,
+        "inputTokens": totals["input_tokens"],
+        "outputTokens": totals["output_tokens"],
+        "costUsd": round(totals["cost_usd"], 4),
+        "byModel": [dict(row) for row in by_model],
+    }
+
+
+def revoke_by_subject_plan(subject: str, plan_id: str) -> int:
+    """退款后撤销该用户对应档位的有效权益，返回撤销条数"""
+    kind = f"sub_{plan_id}" if plan_id in ("pro_monthly", "max_monthly") else "pass_24h"
     now = int(time.time())
     with _tx() as conn:
-        conn.execute(
-            "INSERT INTO entitlements(subject, kind, created_at, expires_at, remaining) "
-            "VALUES(?, 'pass_24h', ?, ?, ?)",
-            (subject, now, now + seconds, limit),
+        cur = conn.execute(
+            "UPDATE entitlements SET revoked=1, remaining=0 "
+            "WHERE subject=? AND kind=? AND revoked=0 AND expires_at>?",
+            (subject, kind, now),
         )
-    return get_quota(subject)
+        return cur.rowcount
+
+
+def activity_trend(days: int = 30) -> Dict[str, Any]:
+    """活跃用户数与按天调用/成本趋势（供 P3 运营看板）"""
+    since = int(time.time()) - max(1, min(int(days), 365)) * 86400
+    with _read() as conn:
+        active = conn.execute(
+            "SELECT COUNT(DISTINCT subject) AS n FROM usage_logs WHERE ts>?", (since,)
+        ).fetchone()[0]
+        trend = conn.execute(
+            "SELECT date(ts,'unixepoch','localtime') AS day, COUNT(*) AS calls, "
+            "COALESCE(SUM(cost_usd),0) AS cost_usd "
+            "FROM usage_logs WHERE ts>? GROUP BY day ORDER BY day",
+            (since,),
+        ).fetchall()
+    return {"activeUsers": active, "trend": [dict(r) for r in trend]}

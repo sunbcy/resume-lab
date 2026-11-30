@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useResumeStore } from '@/composables/useResumeStore';
 import { useTheme } from '@/composables/useTheme';
 import { useI18n } from '@/composables/useI18n';
@@ -8,12 +8,19 @@ import Toolbar from '@/components/editor/Toolbar.vue';
 import VersionHistoryPanel from '@/components/editor/VersionHistoryPanel.vue';
 import AiHistoryPanel from '@/components/editor/AiHistoryPanel.vue';
 import AiReviewDrawer from '@/components/editor/AiReviewDrawer.vue';
+import AuthDrawer from '@/components/editor/AuthDrawer.vue';
+import BillingDrawer from '@/components/editor/BillingDrawer.vue';
+import AdminDashboardDrawer from '@/components/editor/AdminDashboardDrawer.vue';
 import ToastHost from '@/components/ui/ToastHost.vue';
 import Icon from '@/components/Icon.vue';
+import { useToast } from '@/composables/useToast';
+import { consumeAuthFragment, fetchSession, setAuthToken } from '@/api/auth';
+import type { Session } from '@/api/auth';
 
 const store = useResumeStore();
 const { config, theme, template, loading, loadError, isEdit, query, historyOpen, aiPanelOpen, aiDrawerOpen } = store;
 const { lang, t } = useI18n();
+const toast = useToast();
 
 /** 主题色 -> CSS 变量 */
 useTheme(theme);
@@ -32,6 +39,30 @@ watch(
 
 onMounted(() => store.load());
 
+const authOpen = ref(false);
+const billingOpen = ref(false);
+const dashboardOpen = ref(false);
+const authSession = ref<Session | null>(null);
+const loggedIn = computed(() => !!authSession.value?.loggedIn);
+
+onMounted(async () => {
+  // GitHub OAuth 回调会把 token 放在 URL fragment，先消费再查会话
+  const fragment = consumeAuthFragment();
+  if (fragment.token) setAuthToken(fragment.token);
+  if (fragment.error) toast.error(fragment.error);
+  authSession.value = await fetchSession();
+  if (fragment.token && authSession.value?.loggedIn) {
+    toast.success(t('GitHub 登录成功'));
+    window.dispatchEvent(new Event('resume-auth-changed'));
+  }
+});
+
+function onLoggedIn(s: Session) {
+  authSession.value = s;
+  // 登录/退出后通知 AI 抽屉按新身份重新拉额度
+  window.dispatchEvent(new Event('resume-auth-changed'));
+}
+
 const githubLink = computed(
   () => `https://github.com/${query.user}/${query.user}/blob/${query.branch}/resume.json`,
 );
@@ -41,8 +72,20 @@ const githubLink = computed(
   <div class="min-h-screen bg-gray-100">
     <ToastHost />
 
-    <!-- AI 分析抽屉：全局挂载，工具栏与左侧记录面板都可打开 -->
+    <!-- 全局抽屉：AI 分析 / 邮箱登录 -->
     <AiReviewDrawer :visible="aiDrawerOpen" @close="store.closeAiDrawer()" />
+    <AuthDrawer
+      :visible="authOpen"
+      @close="authOpen = false"
+      @logged-in="onLoggedIn"
+    />
+    <BillingDrawer
+      :visible="billingOpen"
+      :logged-in="loggedIn"
+      @close="billingOpen = false"
+      @need-login="authOpen = true"
+    />
+    <AdminDashboardDrawer :visible="dashboardOpen" @close="dashboardOpen = false" />
 
     <!-- 顶部栏 -->
     <header
@@ -56,6 +99,29 @@ const githubLink = computed(
       </div>
 
       <div class="flex items-center gap-2">
+        <button
+          class="flex items-center gap-1 rounded border border-brand px-3 py-1 text-[13px] text-brand hover:bg-brand/5"
+          :title="t('订阅与档位')"
+          @click="billingOpen = true"
+        >
+          <Icon name="crown" size="14" />{{ t('订阅') }}
+        </button>
+        <button
+          class="flex items-center gap-1 rounded border border-gray-300 px-3 py-1 text-[13px] text-gray-700 hover:bg-gray-50"
+          :title="t('运营看板')"
+          @click="dashboardOpen = true"
+        >
+          <Icon name="schedule" size="14" />{{ t('看板') }}
+        </button>
+        <button
+          class="flex items-center gap-1 rounded border border-gray-300 px-3 py-1 text-[13px] text-gray-700 hover:bg-gray-50"
+          :title="loggedIn ? t('已登录账号') : t('登录以绑定 AI 分析额度')"
+          @click="authOpen = true"
+        >
+          <Icon :name="loggedIn ? 'check' : 'mail'" size="14" />
+          <span class="max-w-[160px] truncate">{{ loggedIn ? authSession?.email : t('登录') }}</span>
+        </button>
+
         <select
           :value="lang"
           class="rounded border border-gray-300 px-2 py-1 text-[13px] outline-none focus:border-brand"

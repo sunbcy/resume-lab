@@ -524,6 +524,27 @@ function consumePendingAiRecord() {
   pendingAiRecord.value = null;
 }
 
+/** P2 云端同步：把拉取到的快照应用到本地状态与缓存 */
+function applyRemoteSync(bundle: {
+  config?: ResumeConfig;
+  versions?: ResumeVersion[];
+  aiRecords?: AiAnalysisRecord[];
+}) {
+  if (bundle.config) {
+    originalConfig.value = bundle.config;
+    apply(bundle.config);
+    writeLocalConfig(query.user, config.value);
+  }
+  if (bundle.versions) {
+    versions.value = bundle.versions;
+    writeVersions(query.user, versions.value);
+  }
+  if (bundle.aiRecords) {
+    aiRecords.value = bundle.aiRecords;
+    writeAiRecords(query.user, aiRecords.value);
+  }
+}
+
 export function useResumeStore() {
   return {
     /** state */
@@ -578,5 +599,6 @@ export function useResumeStore() {
     openAiDrawer,
     closeAiDrawer,
     consumePendingAiRecord,
+    applyRemoteSync,
   };
 }

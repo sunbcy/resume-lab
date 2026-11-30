@@ -3,6 +3,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from . import config, security
 from .routers import router
 
 app = FastAPI(
@@ -11,14 +12,19 @@ app = FastAPI(
     description="在线简历生成器后端：GitHub resume.json 代理 + 缓存 + 国际化合并",
 )
 
-# 本地开发：允许 Vite dev server 跨域访问
+# P2 公共安全：Host 白名单 -> 请求体上限 -> 限流 -> CORS
+# 注意 Starlette 中间件按「后加先执行」顺序生效
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=config.CORS_ORIGINS,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization", "X-Device-Id", "X-Admin-Token"],
 )
+app.add_middleware(security.RateLimitMiddleware)
+app.add_middleware(security.BodySizeLimitMiddleware)
+if config.ALLOWED_HOSTS:
+    app.add_middleware(security.HostGuardMiddleware)
 
 app.include_router(router, prefix="/api")
 

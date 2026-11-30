@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useResumeStore } from '@/composables/useResumeStore';
 import { useI18n } from '@/composables/useI18n';
 import { useToast } from '@/composables/useToast';
@@ -40,10 +40,19 @@ const appliedIds = ref<Record<string, boolean>>({});
 const currentRecordId = ref<string | null>(null);
 const savedAt = ref<number | null>(null);
 
+async function refreshQuota() {
+  quota.value = await fetchQuota(deviceId);
+}
+
 onMounted(async () => {
   const [s, q] = await Promise.all([fetchAiStatus(), fetchQuota(deviceId)]);
   status.value = s;
   quota.value = q;
+  window.addEventListener('resume-auth-changed', refreshQuota);
+});
+
+onUnmounted(() => {
+  window.removeEventListener('resume-auth-changed', refreshQuota);
 });
 
 function formatTs(ts: number | null | undefined): string {
