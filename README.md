@@ -100,8 +100,11 @@ resume/
 ```bash
 ./run.sh setup     # 首次：安装前后端依赖（创建 venv + yarn install）
 ./run.sh dev       # 同时启动后端(8000) + 前端(5173)
+./run.sh dev --monitor  # 一键启动 + 后台采集 + 前台实时日志流
 ./run.sh status    # 查看运行状态
 ./run.sh logs      # 实时查看日志（Ctrl+C 退出）
+./run.sh monitor   # 实时观测后台数据看板（Ctrl+C 退出）
+./run.sh metrics   # 实时查看指标流水日志（Ctrl+C 退出）
 ./run.sh stop      # 停止所有服务
 ./stop.sh          # 彻底停止前后端（含 uvicorn reload 子进程 / esbuild，默认不碰 Ollama）
 ./run.sh build     # 前端类型检查 + 生产构建
@@ -362,6 +365,31 @@ AI 分析采用**免费 + 付费通行证**模式，由后端 `backend/app/quota
 ### 运营看板（P3）
 
 顶部栏「看板」输入 `ADMIN_TOKEN` 查询 `GET /api/admin/dashboard?days=`：付费订单数 / 收入（元）、活跃用户、API 成本（美元）、订阅分布、按天调用/成本趋势、发票状态分布。后端聚合 `quota.db`（用量/成本）与 `billing.db`（订单/订阅/发票），无需额外数据库。
+
+### 实时观测后台数据（本地开发）
+
+`run.sh` 提供两种观测形态，均会按需自动拉起前后端服务（已运行则跳过）。
+
+**一站式（推荐）**：前后端后台运行、指标后台采集，前台实时滚动日志流。
+
+```bash
+./run.sh dev --monitor    # 一键启动前后端 + 后台采集 + 前台同时跟踪三类日志
+```
+
+前台同时跟踪 `backend.log`、`frontend.log` 和 `metrics.log`（`tail -f` 自带文件名前缀）。**Ctrl+C 只退出日志跟踪，前后端与采集器继续在后台运行**；`./run.sh stop` 会一次性停掉三者，`./run.sh status` 可查看采集器 PID。
+
+**交互式看板**：需要聚合视图时。
+
+```bash
+./run.sh monitor          # 打开看板，每 3 秒刷新、统计最近 1 天
+./run.sh monitor 5 7      # 每 5 秒刷新、统计最近 7 天
+./run.sh metrics          # 另开终端实时 tail 指标流水日志
+```
+
+看板通过 `ADMIN_TOKEN` 轮询 `GET /api/admin/dashboard` 与 `GET /api/admin/refunds`，展示后端健康状态、AI 调用/成功数、输入输出 token 与成本（按模型×档位）、已付/待付订单与收入、活跃用户、退款笔数、有效订阅、发票状态及最近 7 天趋势。
+
+- 令牌优先取环境变量 `ADMIN_TOKEN`，否则自动从 `backend/.env` 解析；未配置时提示 403 原因，不静默失败。
+- 每次刷新追加一行摘要到 `.logs/metrics.log`，`./run.sh metrics` 可实时回放；该文件随 `./run.sh clean` 一并清理。
 
 ### 真实支付渠道接入（回调幂等 + 订单/退款）
 
