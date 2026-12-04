@@ -127,7 +127,29 @@ function toggleAll(checked: boolean) {
   selected.value = next;
 }
 
+/** 简历是否有实质内容（至少有一段文字字段非空） */
+function resumeHasContent(): boolean {
+  const c = store.config.value;
+  if (!c || typeof c !== 'object') return false;
+  const fields = [
+    c.profile?.name,
+    c.profile?.positionTitle,
+    c.aboutme?.aboutme_desc,
+    ...(c.workExpList ?? []).flatMap(w => [w.company_name, w.work_desc]),
+    ...(c.projectList ?? []).flatMap(p => [p.project_name, p.project_desc, p.project_content]),
+    ...(c.educationList ?? []).map(e => e.school),
+    ...(c.skillList ?? []).map(s => s.skill_name),
+  ];
+  return fields.some(f => typeof f === 'string' && f.trim().length > 0);
+}
+
 async function doReview() {
+  // 只要有简历内容即可分析；JD / 行业 / 城市 / 目标岗位都是可选上下文，
+  // 缺省时后端会从简历自身信息推断，学习计划按岗位通用要求生成。
+  if (!resumeHasContent()) {
+    toast.warn(t('请先填写本人简历内容，再开始分析'));
+    return;
+  }
   const activeSections = (Object.keys(sections.value) as AiSection[]).filter(
     key => sections.value[key],
   );

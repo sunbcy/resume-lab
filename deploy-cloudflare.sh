@@ -15,7 +15,7 @@
 #
 # 公网安全默认值（可用环境变量覆盖 FREE_MODE_LIMIT）：
 #   FREE_MODE=true          强制免费版（隐藏付费入口）
-#   FREE_MODE_LIMIT=20      每身份 24h 最多 20 次分析；设 0 则不限次
+#   FREE_MODE_LIMIT=5       每身份 24h 最多 5 次分析；设 0 则不限次
 #   AUTH_DEV_CODE=false     验证码不回显，必须配 SMTP 才能登录
 #   TRUST_PROXY_HEADERS=true 经由 CF 反代后取真实 IP 做限流
 # ============================================================
@@ -32,7 +32,7 @@ export FREE_MODE=true
 export SERVE_FRONTEND=true
 export AUTH_DEV_CODE=false
 export TRUST_PROXY_HEADERS=true
-export FREE_MODE_LIMIT="${FREE_MODE_LIMIT:-20}"
+export FREE_MODE_LIMIT="${FREE_MODE_LIMIT:-5}"
 
 ok()   { printf '[OK]   %s\n' "$*"; }
 warn() { printf '[WARN] %s\n' "$*"; }
@@ -189,7 +189,7 @@ usage() {
   status             查看后端 / Tunnel 状态
   stop               停止 Tunnel 与后端
 
-  默认安全参数：FREE_MODE=true, FREE_MODE_LIMIT=20, AUTH_DEV_CODE=false
+  默认安全参数：FREE_MODE=true, FREE_MODE_LIMIT=5, AUTH_DEV_CODE=false
   临时改限次：FREE_MODE_LIMIT=50 ./deploy-cloudflare.sh quick
 EOF
 }

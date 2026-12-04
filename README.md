@@ -22,7 +22,7 @@
 - **🆕 历史版本（本地版本管理）**：编辑模式下左侧「历史版本」面板，可将当前简历**保存为新版本**（命名 + 备注），并支持**恢复 / 置顶 / 删除**，数据隔离存储在 `localStorage`（按 GitHub 用户名隔离）。
 - **头像与技能评分**：头像支持 `src` / `shape` / `size` / `hidden`；技能采用星级评分。
 - **导出与分享**：复制配置、下载 JSON、导入 JSON、**PDF 下载**（浏览器打印）。
-- **🆕 AI 简历分析**：编辑菜单「AI 分析」打开抽屉，可粘贴招聘 JD、指定目标岗位 / 行业 / 城市 / 时间窗，输出整体评价、行业情报（实时检索）、问题清单、术语规范、**字段级 diff 改写建议**与对齐 JD 的学习计划；改写可逐条勾选「一键应用」，应用前自动保存历史版本以便回滚，结果可导出 Markdown。
+- **🆕 AI 简历分析**：编辑菜单「AI 分析」打开抽屉，只要简历有内容即可分析。招聘 JD / 目标岗位 / 行业 / 城市 / 时间窗均为可选上下文（缺省时从简历推断）；输出整体评价、行业情报（实时检索）、问题清单、术语规范、**字段级 diff 改写建议**与学习计划。学习计划双模式：有 JD 时按 JD 做能力对齐，无 JD 时基于目标岗位 / 行业通用要求 + 简历现状生成成长路径，不虚构具体 JD 条款；改写可逐条勾选「一键应用」，应用前自动保存历史版本以便回滚，结果可导出 Markdown。
 - **🆕 AI 分析记录**：每次分析完成自动存档，左侧「AI 分析记录」页签按时间戳列出，可随时重新打开逐条应用改写、恢复当时简历、另存为历史版本或导出 JSON 备份。
 - **🆕 邮箱验证码登录（P1 骨架）**：顶部栏「登录」入口，验证码登录后可让 AI 分析额度按邮箱累计、跨设备使用；未登录仍可匿名使用（按设备标识）。
 - **🆕 GitHub OAuth 登录**：配置 OAuth App 后登录抽屉显示「使用 GitHub 登录」，授权后额度绑定 `github:<id>`（ID 稳定、改用户名不丢额度），token 经 URL fragment 回传不进服务端日志。
@@ -186,6 +186,8 @@ yarn build        # 类型检查 + 构建到 dist/
 ---
 
 ## 🤖 AI 分析（可选配置）
+
+**输入与校验**：只要简历本身有内容即可点「开始分析」；招聘 JD、目标岗位、行业、城市、时间窗都是可选上下文，留空时后端自动从简历 `positionTitle` / `workPlace` 等字段推断。学习计划双模式——有 JD 时按 JD 做能力对齐，无 JD 时按目标岗位/行业的通用要求结合简历现状生成成长路径，不虚构具体 JD 条款，也不会把通用要求写成既有经历。
 
 AI 能力需要配置一个 **OpenAI 兼容**的模型服务。本机已创建 `backend/.env`（被 git 忽略），当前指向本机 Ollama：
 
@@ -415,7 +417,7 @@ AI 分析采用**免费 + 付费通行证**模式，由后端 `backend/app/quota
 ```dotenv
 FREE_MODE=false   # 默认：完整版（订阅/支付/看板/兑换码齐全）
 FREE_MODE=true    # 免费版：剥离付费能力
-FREE_MODE_LIMIT=0 # 0=不限次；>0=每身份 24h 最多 N 次（公网推荐 20）
+FREE_MODE_LIMIT=0 # 0=不限次；>0=每身份 24h 最多 N 次（公网部署脚本默认 5）
 ```
 
 ```bash
@@ -476,7 +478,7 @@ brew install cloudflare/cloudflare/cloudflared   # macOS 安装 cloudflared
 ./deploy-cloudflare.sh stop
 ```
 
-脚本强制设置 `FREE_MODE=true`、`SERVE_FRONTEND=true`、`AUTH_DEV_CODE=false`、`TRUST_PROXY_HEADERS=true`，并把限次默认设为 **20 次/24 小时**。`FREE_MODE_LIMIT=50 ./deploy-cloudflare.sh quick` 可临时改，设 0 则不限次。
+脚本强制设置 `FREE_MODE=true`、`SERVE_FRONTEND=true`、`AUTH_DEV_CODE=false`、`TRUST_PROXY_HEADERS=true`，并把限次默认设为 **5 次/24 小时**。`FREE_MODE_LIMIT=50 ./deploy-cloudflare.sh quick` 可临时改，设 0 则不限次。
 
 **上线前必做**
 

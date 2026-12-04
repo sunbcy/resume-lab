@@ -136,6 +136,7 @@ export const en_US: Record<string, string> = {
   '粘贴目标岗位的招聘 JD（可选，用于能力对齐与差距分析）':
     'Paste the target JD (optional, used for skill gap analysis)',
   '目标岗位 / 诉求': 'Target role / goal',
+  '请先填写本人简历内容，再开始分析': 'Please fill in your resume before analysis',
   '如：游戏客户端开发工程师': 'e.g. Game Client Engineer',
   行业: 'Industry',
   '如：游戏': 'e.g. Gaming',
