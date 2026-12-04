@@ -77,6 +77,23 @@ require_cmd() {
 
 ensure_log_dir() { mkdir -p "$LOG_DIR"; }
 
+# 把 backend/.env 的 FREE_MODE 同步给前端（Vite 构建读 process.env）
+sync_free_mode() {
+  local v="${FREE_MODE:-}"
+  if [[ -z "$v" && -f "$BACKEND_DIR/.env" ]]; then
+    v="$(grep -E '^[[:space:]]*FREE_MODE[[:space:]]*=' "$BACKEND_DIR/.env" \
+      | head -1 | cut -d= -f2- | tr -d '[:space:]')"
+  fi
+  case "$v" in
+    1|true|TRUE|True|yes|YES|Yes)
+      export FREE_MODE=true VITE_FREE_MODE=true
+      ;;
+    *)
+      unset FREE_MODE VITE_FREE_MODE
+      ;;
+  esac
+}
+
 # 管理令牌：优先环境变量 ADMIN_TOKEN，其次读取 backend/.env
 read_admin_token() {
   local token="${ADMIN_TOKEN:-}"
@@ -186,12 +203,16 @@ cmd_dev() {
   done
   ensure_log_dir
   require_cmd curl
+  sync_free_mode
   start_backend
   start_frontend
   title "全部启动完成"
   printf '  前端  %shttp://localhost:%s%s\n' "$C_GREEN" "$FRONTEND_PORT" "$C_RESET"
   printf '  后端  %shttp://127.0.0.1:%s/api/health%s\n' "$C_GREEN" "$BACKEND_PORT" "$C_RESET"
   printf '  停止  %s./run.sh stop%s   日志  %s./run.sh logs%s\n' "$C_YELLOW" "$C_RESET" "$C_YELLOW" "$C_RESET"
+  if [[ "${FREE_MODE:-}" == "true" ]]; then
+    printf '  模式  %s免费版（付费入口已隐藏，AI 分析不限次）%s\n' "$C_GREEN" "$C_RESET"
+  fi
   if [[ "$with_monitor" -eq 1 ]]; then
     start_monitor_daemon
     title "实时日志流（Ctrl+C 只退出日志，前后端服务继续在后台运行）"
@@ -209,6 +230,7 @@ cmd_build() {
     setup_frontend
   fi
   cd "$FRONTEND_DIR"
+  sync_free_mode
   NODE_ENV=development yarn build
   ok "构建产物: $FRONTEND_DIR/dist"
 }
@@ -429,6 +451,7 @@ cmd_monitor() {
   [[ "$interval" =~ ^[0-9]+$ ]] || { err "刷新间隔必须是正整数，如: ./run.sh monitor 5"; return 1; }
   [[ "$days" =~ ^[0-9]+$ ]] || { err "统计天数必须是正整数，如: ./run.sh monitor 3 7"; return 1; }
 
+  sync_free_mode
   start_backend
   start_frontend
 

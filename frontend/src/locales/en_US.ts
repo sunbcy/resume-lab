@@ -2,6 +2,15 @@
 export const en_US: Record<string, string> = {
   预览: 'Preview',
   编辑: 'Edit',
+  历史: 'History',
+  分析: 'AI',
+  展开历史版本: 'Show version history',
+  收起历史版本: 'Hide version history',
+  '展开 AI 分析记录': 'Show AI analysis history',
+  '收起 AI 分析记录': 'Hide AI analysis history',
+  '请先登录后再编辑简历': 'Please sign in before editing',
+  '已进入编辑模式': 'Edit mode enabled',
+  切换示例简历模板: 'Switch sample resume',
   已缓存在本地: 'Save to localStorage',
 
   导入配置: 'Import config',
@@ -90,8 +99,6 @@ export const en_US: Record<string, string> = {
 
   // 历史版本
   历史版本: 'History',
-  收起历史版本: 'Hide history',
-  展开历史版本: 'Show history',
   保存当前为新版本: 'Save current as new version',
   '版本名称（如：投递字节-春招终稿）': 'Version name (e.g. ByteDance Spring intern final)',
   '备注（可选）': 'Note (optional)',
@@ -183,8 +190,6 @@ export const en_US: Record<string, string> = {
 
   // AI 分析记录（自动存档 / 左侧页签）
   'AI 分析记录': 'AI Records',
-  '收起 AI 分析记录': 'Hide AI records',
-  '展开 AI 分析记录': 'Show AI records',
   '每次分析完成后自动保存到本地，可按时间戳重新打开逐条应用改写。':
     'Every analysis is saved locally. Reopen any record by timestamp and apply rewrites one by one.',
   '导出全部记录备份': 'Export all records',

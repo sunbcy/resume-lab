@@ -75,7 +75,7 @@ function exportRecords() {
 
 <template>
   <aside
-    class="no-print sticky top-[112px] flex max-h-[calc(100vh-130px)] w-[280px] shrink-0 flex-col overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm"
+    class="no-print flex h-full min-h-0 w-full shrink-0 flex-col overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm"
   >
     <div class="flex items-center justify-between border-b border-gray-200 px-3 py-2">
       <span class="text-[14px] font-medium text-gray-800">{{ t('AI 分析记录') }}</span>

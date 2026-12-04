@@ -18,6 +18,8 @@ from pathlib import Path
 from threading import RLock
 from typing import Any, Dict, Iterator, Optional
 
+from . import config
+
 _DB_PATH = Path(__file__).resolve().parent.parent / "data" / "quota.db"
 _LOCK = RLock()
 
@@ -128,41 +130,73 @@ def normalize_subject(raw: Optional[str], fallback: str = "") -> str:
 
 
 def get_quota(subject: str) -> Dict[str, Any]:
+    if config.FREE_MODE and not config.FREE_MODE_LIMIT:
+        return {
+            "tier": "free",
+            "freeLimit": -1,
+            "freeUsed": 0,
+            "freeRemaining": -1,
+            "windowSeconds": WINDOW_SECONDS,
+            "resetAt": None,
+            "passExpiresAt": None,
+            "passRemaining": 0,
+            "passLimit": -1,
+            "minIntervalSeconds": 0,
+            "unlimited": True,
+            "note": "免费版模式：AI 分析不限制次数",
+        }
     now = int(time.time())
+    # 公网免费版用 FREE_MODE_LIMIT 覆盖内置的 3 次
+    limit = config.FREE_MODE_LIMIT if config.FREE_MODE else FREE_LIMIT
     with _read() as conn:
         free_used = conn.execute(
             "SELECT COUNT(*) FROM usage_events "
             "WHERE subject=? AND ts>? AND refunded=0 AND tier='free'",
             (subject, now - WINDOW_SECONDS),
         ).fetchone()[0]
-        ent = conn.execute(
-            "SELECT id, kind, expires_at, remaining FROM entitlements "
-            "WHERE subject=? AND revoked=0 AND expires_at>? AND remaining>0 "
-            "ORDER BY expires_at DESC LIMIT 1",
-            (subject, now),
-        ).fetchone()
+        ent = None
+        if not config.FREE_MODE:
+            ent = conn.execute(
+                "SELECT id, kind, expires_at, remaining FROM entitlements "
+                "WHERE subject=? AND revoked=0 AND expires_at>? AND remaining>0 "
+                "ORDER BY expires_at DESC LIMIT 1",
+                (subject, now),
+            ).fetchone()
         last = conn.execute(
             "SELECT MAX(ts) FROM usage_events WHERE subject=? AND refunded=0",
             (subject,),
         ).fetchone()[0]
 
-    return {
-        "tier": _tier_for_kind(ent["kind"]) if ent else "free",
-        "freeLimit": FREE_LIMIT,
-        "freeUsed": min(free_used, FREE_LIMIT),
-        "freeRemaining": max(0, FREE_LIMIT - free_used),
+    result = {
+        "tier": "free" if config.FREE_MODE else (_tier_for_kind(ent["kind"]) if ent else "free"),
+        "freeLimit": limit,
+        "freeUsed": min(free_used, limit),
+        "freeRemaining": max(0, limit - free_used),
         "windowSeconds": WINDOW_SECONDS,
         "resetAt": (last + WINDOW_SECONDS) if last else None,
-        "passExpiresAt": ent["expires_at"] if ent else None,
-        "passRemaining": ent["remaining"] if ent else 0,
+        "passExpiresAt": None if config.FREE_MODE else (ent["expires_at"] if ent else None),
+        "passRemaining": 0 if config.FREE_MODE else (ent["remaining"] if ent else 0),
         "passLimit": PASS_LIMIT,
         "minIntervalSeconds": MIN_INTERVAL_SECONDS,
     }
+    if config.FREE_MODE:
+        result["note"] = "免费版模式：24 小时内 %d 次" % limit
+    return result
 
 
 def consume(subject: str) -> Dict[str, Any]:
     """预扣一次额度。成功返回 ticket（失败时用它退款）。"""
+    if config.FREE_MODE and not config.FREE_MODE_LIMIT:
+        # 免费版且未配置限次：不计数、不限速；无 ticket，refund() 会直接跳过
+        return {
+            "allowed": True,
+            "tier": "free",
+            "ticket": None,
+            "entitlementId": None,
+            "unlimited": True,
+        }
     now = int(time.time())
+    limit = config.FREE_MODE_LIMIT if config.FREE_MODE else FREE_LIMIT
     with _tx() as conn:
         last = conn.execute(
             "SELECT MAX(ts) FROM usage_events WHERE subject=? AND refunded=0",
@@ -175,12 +209,14 @@ def consume(subject: str) -> Dict[str, Any]:
                 "retryAfter": MIN_INTERVAL_SECONDS - (now - last),
             }
 
-        ent = conn.execute(
-            "SELECT id, kind, expires_at, remaining FROM entitlements "
-            "WHERE subject=? AND revoked=0 AND expires_at>? AND remaining>0 "
-            "ORDER BY expires_at DESC LIMIT 1",
-            (subject, now),
-        ).fetchone()
+        ent = None
+        if not config.FREE_MODE:
+            ent = conn.execute(
+                "SELECT id, kind, expires_at, remaining FROM entitlements "
+                "WHERE subject=? AND revoked=0 AND expires_at>? AND remaining>0 "
+                "ORDER BY expires_at DESC LIMIT 1",
+                (subject, now),
+            ).fetchone()
 
         if ent:
             updated = conn.execute(
@@ -197,7 +233,7 @@ def consume(subject: str) -> Dict[str, Any]:
                 "WHERE subject=? AND ts>? AND refunded=0 AND tier='free'",
                 (subject, now - WINDOW_SECONDS),
             ).fetchone()[0]
-            if used >= FREE_LIMIT:
+            if used >= limit:
                 return {"allowed": False, "reason": "free_exhausted"}
             tier, ent_id = "free", None
 
@@ -215,7 +251,7 @@ def consume(subject: str) -> Dict[str, Any]:
 
 def refund(consumed: Dict[str, Any]) -> None:
     """LLM 调用失败时退还预扣次数（不影响限速判定）"""
-    if not consumed.get("allowed"):
+    if not consumed.get("allowed") or consumed.get("ticket") is None:
         return
     with _tx() as conn:
         conn.execute(

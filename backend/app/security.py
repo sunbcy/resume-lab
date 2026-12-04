@@ -119,3 +119,32 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             )
         window.append(now)
         return await call_next(request)
+
+
+class FreeModeMiddleware(BaseHTTPMiddleware):
+    """免费版：付费相关路由统一返回 404，避免前端残留入口时暴露接口。
+
+    保留 /api/admin/usage 与 /api/admin/dashboard，供本地实时观测看板使用。
+    """
+
+    _PAID_EXACT = {
+        "/api/plans",
+        "/api/admin/refunds",
+        "/api/admin/codes",
+        "/api/admin/grant-pass",
+    }
+    _PAID_PREFIX = (
+        "/api/billing/",
+        "/api/payments/",
+        "/api/admin/orders/",
+        "/api/admin/invoices",
+    )
+
+    async def dispatch(self, request: Request, call_next):
+        path = request.url.path.rstrip("/") or "/"
+        if path in self._PAID_EXACT or path.startswith(self._PAID_PREFIX):
+            return JSONResponse(
+                status_code=404,
+                content={"detail": "免费版未启用该功能"},
+            )
+        return await call_next(request)

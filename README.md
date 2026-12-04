@@ -13,7 +13,8 @@
 
 ## ✨ 功能特性
 
-- **3 套简历模板**：`template1`（默认单页）/ `template2`（简约）/ `template3`（多页卡片），可随时切换。
+- **3 套简历版式**：`template1`（默认单页）/ `template2`（简约）/ `template3`（多页卡片），可随时切换。
+- **🆕 5 套行业示例简历**：首页顶部下拉可切换 AI 应用工程师（默认）/ 储能 BMS 工程师 / 海外增长负责人 / SoC 验证工程师 / 医疗器械法规工程师，均为虚构数据，中英双语，适合作为案例展示。
 - **在线编辑**：编辑模式下可切换模板、调整主题色、编辑各模块（新增 / 删除 / **拖拽排序**）。
 - **自定义主题色**：实时调整主色与标签色，导出时一并保存。
 - **中英文国际化**：内置 `zh_CN` / `en_US`，远程数据可按语言深合并覆盖。
@@ -31,6 +32,7 @@
 - **🔒 P2 公共安全**：CORS/Host 白名单、请求体上限、分级限流、prompt 注入防护（详见「公共安全」章节）。
 - **🆕 P3 多档位 / 月订阅 / 发票 / 运营看板**：配置驱动四档位、支付回调幂等开通月订阅、发票申请审核、管理员看板（收入/成本/活跃/趋势）。
 - **💳 真实支付接入**：可插拔 mock/Paddle provider，webhook 验签 + 事件级幂等，管理员退款自动撤销权益。
+- **🆓 免费版模式**：`FREE_MODE=true` 一键剥离订阅/支付/兑换码，AI 分析不限次，保留邮箱/GitHub 登录与云端同步。
 
 ---
 
@@ -243,8 +245,15 @@ TAVILY_API_KEY=
 | `template` | `template1` / `template2` / `template3` | `template1` |
 | `mode` | `edit` 进入编辑模式 | 只读 |
 | `lang` | `zh_CN` / `en_US` | `zh_CN` |
+| `sample` | 首页示例简历 ID：`ai` / `battery` / `growth` / `ic` / `medical` | `ai` |
+| `user` | 显式填写才拉取该 GitHub 账号；留空展示内置示例 | 留空 |
 
-示例：`http://localhost:5173/?user=sunbcy&template=template1&mode=edit&lang=zh_CN`
+示例：
+- 案例展示（默认 AI 应用工程师）：`http://localhost:5173/?sample=ai`
+- 切换储能示例：`http://localhost:5173/?sample=battery`
+- 拉取自己的 GitHub 简历：`http://localhost:5173/?user=sunbcy&template=template1&mode=edit&lang=zh_CN`
+
+> 所有示例人物/公司均为虚构，仅用于产品演示；切换示例会同步写入本地缓存，避免编辑模式读回旧数据。
 
 ---
 
@@ -254,6 +263,14 @@ TAVILY_API_KEY=
 
 顶部「编辑 / 预览」按钮，或 URL 加 `?mode=edit`。交互状态（`mode` / `lang`）会自动同步到地址栏，刷新后仍保持。
 
+**未登录不能直接编辑**：点「编辑」时若未登录，右侧会弹出登录抽屉并提示「请先登录后再编辑简历」；登录成功后自动进入编辑模式。已登录用户点击直接进入。
+
+### 左侧面板（浮层抽屉）
+
+「历史版本」与「AI 分析记录」改为**浮层抽屉**：默认收起，左侧边缘保留细竖条触发器（带条数角标），点击滑出，再点或按 `ESC` / 点遮罩收起；两者互斥，展开状态持久化。列表区独立滚动。面板不占简历宽度，收起时简历在整个视口居中。
+
+> 公网演示若未配 SMTP，外部用户收不到验证码，因此无法登录编辑；请配置 SMTP 后再开放编辑能力。
+
 ### 配置能力
 
 - **配置抽屉**：切换模板、调整主题色、编辑各模块（新增 / 删除 / **拖拽排序**）。
@@ -262,7 +279,7 @@ TAVILY_API_KEY=
 
 ### 历史版本（本地版本管理）
 
-左侧页签栏包含「历史版本」与「AI 分析记录」两个竖直页签，**互斥展开**，再点当前页签即收起（偏好持久化）。历史版本面板默认常驻左侧：
+左侧「历史」/「分析」两个浮层触发器（互斥展开，默认收起，带条数角标），详见上文「左侧面板」：
 
 - **保存当前为新版本**：填写版本名称（如「投递字节-春招终稿」）与可选备注，点击「保存版本」即把当前简历快照存入 `localStorage`（按 `user` 隔离）。
 - **恢复**：将某版本回填到编辑区（不删除原版本）。
@@ -391,6 +408,32 @@ AI 分析采用**免费 + 付费通行证**模式，由后端 `backend/app/quota
 - 令牌优先取环境变量 `ADMIN_TOKEN`，否则自动从 `backend/.env` 解析；未配置时提示 403 原因，不静默失败。
 - 每次刷新追加一行摘要到 `.logs/metrics.log`，`./run.sh metrics` 可实时回放；该文件随 `./run.sh clean` 一并清理。
 
+### 免费版模式（单库双模式）
+
+同一份代码支持完整版与免费版，由 `backend/.env` 的 `FREE_MODE` 控制（`run.sh` 会自动把该值同步给前端构建，前后端只改一处）：
+
+```dotenv
+FREE_MODE=false   # 默认：完整版（订阅/支付/看板/兑换码齐全）
+FREE_MODE=true    # 免费版：剥离付费能力
+FREE_MODE_LIMIT=0 # 0=不限次；>0=每身份 24h 最多 N 次（公网推荐 20）
+```
+
+```bash
+./run.sh dev                       # 按 backend/.env 的 FREE_MODE 启动
+FREE_MODE=true ./run.sh dev        # 临时覆盖，不改文件
+FREE_MODE=true ./run.sh build      # 产出免费版 dist/
+```
+
+免费版行为：
+
+- **前端**：顶部「订阅」「看板」按钮不渲染，登录抽屉的兑换码入口隐藏，登录说明改为「跨设备同步」。
+- **后端**：`/api/plans`、`/api/billing/*`、`/api/payments/*`、`/api/admin/orders/*`、`/api/admin/codes`、`/api/admin/grant-pass`、`/api/admin/refunds`、`/api/admin/invoices*` 统一返回 404；`/api/admin/usage` 与 `/api/admin/dashboard` 保留，供本地实时观测看板使用。
+- **额度**：`FREE_MODE_LIMIT=0`（默认）时完全不限次，跳过 `consume()` 预扣与 60s 限速，即使配了 `DEEPSEEK_API_KEY` 也不扣次数；设为 >0 时按该值做 24h 滚动窗口限次（并保留 60s 间隔限速），本地 Ollama 模式也同样计数，适合公网开放。
+- **数据库**：不创建 `billing.db` / `payment.db` / `redeem.db`；已有的旧文件不会被删除或写入。
+- **保留**：邮箱验证码登录、GitHub OAuth、云端同步、AI 分析、历史版本、导出等全部功能。
+
+> 这是**配置开关**而非物理剥离：付费代码仍在仓库与构建产物中，只是入口隐藏、接口 404。若需要真正干净的开源分发版，可在此基础上另开分支删除 `billing.py` / `payment.py` / `redeem.py` 及对应前端文件。
+
 ### 真实支付渠道接入（回调幂等 + 订单/退款）
 
 `backend/app/payment.py` 是可插拔支付层，`.env` 的 `PAYMENT_PROVIDER` 切换：
@@ -415,6 +458,40 @@ AI 分析采用**免费 + 付费通行证**模式，由后端 `backend/app/quota
 ---
 
 ## 🚢 部署
+
+### Cloudflare Tunnel（免费版公网方案）
+
+适合有一台常开机器（Mac mini 或 NAS）的个人或小社区场景：不用买服务器、不用备案，Cloudflare 提供免费隧道和 HTTPS 域名。
+
+**原理**：后端在 `SERVE_FRONTEND=true` 时直接托管 `frontend/dist`（含 SPA 路由回退），`cloudflared` 只需把公网流量转到 `127.0.0.1:8000` 一个端口；前端 `/api/*` 天然同域，代码无需改动。
+
+```bash
+brew install cloudflare/cloudflare/cloudflared   # macOS 安装 cloudflared
+
+./deploy-cloudflare.sh check                      # 先跑安全检查（SMTP / ADMIN_TOKEN 等）
+./deploy-cloudflare.sh quick                      # 临时域名（无需 CF 账号，重启会变）
+./deploy-cloudflare.sh named <tunnel名称>          # 固定域名（需先在 CF 控制台建 Tunnel 并配 Public Hostname）
+./deploy-cloudflare.sh status
+./deploy-cloudflare.sh stop
+```
+
+脚本强制设置 `FREE_MODE=true`、`SERVE_FRONTEND=true`、`AUTH_DEV_CODE=false`、`TRUST_PROXY_HEADERS=true`，并把限次默认设为 **20 次/24 小时**。`FREE_MODE_LIMIT=50 ./deploy-cloudflare.sh quick` 可临时改，设 0 则不限次。
+
+**上线前必做**
+
+- 配 SMTP：否则验证码只写后端日志，外部用户收不到登录验证码。
+- 处理 `ADMIN_TOKEN`：付费类 admin 接口已被 FREE_MODE 拦截为 404，但 `/api/admin/usage`、`/api/admin/dashboard` 仍开放（本地观测看板依赖），生产建议在 Cloudflare 侧加 Access 规则。
+- `ALLOWED_HOSTS` 填公网域名（Named Tunnel 有固定域名才方便配）。
+- 本地 27B 模型一次分析约 2–3 分钟，公网体验慢；正式开放建议切 DeepSeek API（见「AI 分析」章节）。
+- 限次按身份计数：登录用户按邮箱，匿名用户按设备 ID（清浏览器可绕过）。介意的话要求登录才能用 AI。
+
+> 若只想自己访问，在 Cloudflare Zero Trust 给应用加 Access 策略（邮箱/PIN 校验），此时可放心把 `FREE_MODE_LIMIT` 设为 0。
+
+**实测备注**
+
+- Quick Tunnel 地址每次重启都会变，且 Cloudflare 对短时间反复创建有 429 限流；需要稳定域名请用 `named` 模式。
+- 本机若设了 `HTTP(S)_PROXY` / `ALL_PROXY`，代理可能对 `*.trycloudflare.com` 的 TLS 握手失败（curl 报 `SSL_ERROR_SYSCALL` / 530）。脚本的健康检查已用 `curl --noproxy '*'` 绕开；你在自己机器上验证时若遇到同样现象，直接绕过代理访问即可，外部用户不受影响。
+- 本机 QUIC/UDP 7844 受限时，脚本已强制 `--protocol http2` 跳过 cloudflared 的 QUIC 预检，避免首次 530。
 
 ### 前端（静态托管）
 

@@ -6,7 +6,8 @@ import type {
   ResumeVersion,
   ThemeConfig,
 } from '@/types/resume';
-import { DEFAULT_RESUME, DEFAULT_THEME } from '@/config/defaultResume';
+import { DEFAULT_THEME } from '@/config/defaultResume';
+import { DEFAULT_SAMPLE_ID, SAMPLE_RESUMES, findSample } from '@/config/sampleResumes';
 import { DEFAULT_TEMPLATE } from '@/config/templates';
 import { getDefaultTitleNameMap } from '@/config/titles';
 import { customAssign, omitLocales } from '@/utils/customAssign';
@@ -49,6 +50,8 @@ const config = ref<ResumeConfig>({});
 const originalConfig = ref<ResumeConfig | null>(null);
 const theme = ref<ThemeConfig>({ ...DEFAULT_THEME });
 const template = ref<string>(DEFAULT_TEMPLATE);
+/** 当前展示的示例模板 ID（可由 URL ?sample= 或顶部切换器改变） */
+const sampleId = ref<string>(DEFAULT_SAMPLE_ID);
 const mode = ref<'view' | 'edit'>('view');
 const loading = ref(true);
 const loadError = ref(false);
@@ -99,6 +102,7 @@ async function load() {
     initialized = true;
     if (query.lang) setLang(query.lang);
     if (query.template) template.value = query.template;
+    if (query.sample) sampleId.value = findSample(query.sample).id;
     mode.value = query.mode === 'edit' ? 'edit' : 'view';
   }
 
@@ -115,8 +119,8 @@ async function load() {
   }
 
   if (!query.user) {
-    // 无 user 时直接使用默认模板
-    applyRaw(DEFAULT_RESUME);
+    // 首页无 user：展示内置行业示例模板，而不是任何人的 GitHub 数据
+    applyRaw(findSample(sampleId.value).data);
     loading.value = false;
     return;
   }
@@ -126,9 +130,9 @@ async function load() {
     applyRaw(raw);
     toast.success(t('已从远程加载'));
   } catch {
-    // 远程拉取失败：回退内置默认模板，避免只读模式直接报错（演示更友好）
-    applyRaw(DEFAULT_RESUME);
-    toast.info(t('未能加载远程简历，已使用默认模板'));
+    // 远程拉取失败：回退到当前示例模板，避免只读模式直接报错
+    applyRaw(findSample(sampleId.value).data);
+    toast.info(t('未能加载远程简历，已使用示例模板'));
   } finally {
     loading.value = false;
   }
@@ -195,6 +199,19 @@ function setTheme(patch: Partial<ThemeConfig>) {
 
 function setTemplate(next: string) {
   template.value = next;
+}
+
+/** 切换首页示例简历：重置内容并覆盖本地缓存，防止编辑模式读回旧简历 */
+function applySample(nextId: string) {
+  const sample = findSample(nextId);
+  sampleId.value = sample.id;
+  query.sample = sample.id;
+  syncUrl({ sample: sample.id });
+  applyRaw(sample.data);
+  writeLocalConfig(query.user, config.value);
+  loadError.value = false;
+  loading.value = false;
+  toast.success(t('已切换示例模板'));
 }
 
 function setMode(next: 'view' | 'edit') {
@@ -282,9 +299,8 @@ function applyAiRewrites(rewrites: AiRewrite[]): number {
 const isEdit = computed(() => mode.value === 'edit');
 
 /* ============ 左侧页签（历史版本 / AI 分析记录，互斥） ============ */
-const sidePanel = ref<SidePanel>(
-  readSidePanel() ?? (readHistoryOpen() ? 'history' : 'none'),
-);
+// 默认收起；只有用户显式打开过才记住展开状态
+const sidePanel = ref<SidePanel>(readSidePanel() ?? 'none');
 function setSidePanel(next: SidePanel) {
   sidePanel.value = next;
   writeSidePanel(next);
@@ -552,6 +568,8 @@ export function useResumeStore() {
     originalConfig,
     theme,
     template,
+    sampleId,
+    samples: SAMPLE_RESUMES,
     mode,
     loading,
     loadError,
@@ -569,6 +587,8 @@ export function useResumeStore() {
     moveListItem,
     setTheme,
     setTemplate,
+    applySample,
+    setSidePanel,
     setMode,
     setLanguage,
     exportJson,

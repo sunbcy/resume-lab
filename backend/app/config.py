@@ -85,6 +85,16 @@ AI_PRO_MODEL = os.getenv("AI_PRO_MODEL", AI_PAID_MODEL)
 AI_MAX_MODEL = os.getenv("AI_MAX_MODEL", AI_PAID_MODEL)
 AI_CLOUD_TIMEOUT = float(os.getenv("AI_CLOUD_TIMEOUT", "120"))
 
+# ==================== 免费版模式 ====================
+# true = 剥离订阅/支付/兑换码，保留邮箱/GitHub 登录与云端同步
+# 前端构建时把同名的 FREE_MODE 注入为 __FREE_MODE__，隐藏付费入口
+FREE_MODE = os.getenv("FREE_MODE", "").strip().lower() in ("1", "true", "yes")
+# 免费版限次：0 = 完全不限次（本地自用）；>0 = 24h 滚动窗口最多 N 次（公网推荐 20）
+# 注意：设为 >0 时，即使只有本地 Ollama 也会走额度计数
+FREE_MODE_LIMIT = max(0, int(os.getenv("FREE_MODE_LIMIT", "0")))
+# 部署模式：后端直接托管 frontend/dist 静态文件，Tunnel 只需转发一个端口
+SERVE_FRONTEND = os.getenv("SERVE_FRONTEND", "").strip().lower() in ("1", "true", "yes")
+
 # 管理接口令牌（发放 24h 通行证 / 兑换码核销）；未配置时接口自动禁用
 ADMIN_TOKEN = os.getenv("ADMIN_TOKEN", "")
 

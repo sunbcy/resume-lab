@@ -13,12 +13,14 @@ from . import (
 router = APIRouter()
 
 # 建表（SQLite 文件位于 backend/data/，已加入 .gitignore）
+# 免费版不创建兑换码/订单/支付/退款库，从磁盘上也没有付费痕迹
 quota.init_db()
 auth.init_db()
-redeem.init_db()
 sync.init_db()
-billing.init_db()
-payment.init_db()
+if not config.FREE_MODE:
+    redeem.init_db()
+    billing.init_db()
+    payment.init_db()
 
 
 class ResumeResponse(BaseModel):
@@ -445,14 +447,19 @@ async def ai_quota(
 ) -> Dict[str, Any]:
     """查询当前身份的剩余额度（不消耗次数）。本地 fallback 模式返回不限次占位。"""
     subject = _subject(request, x_device_id, authorization)
-    if not providers.cloud_ready():
+    # 公网免费版配了限次时，无论本地/云端模型都走真实计数
+    if config.FREE_MODE and config.FREE_MODE_LIMIT:
+        return quota.get_quota(subject)
+    if config.FREE_MODE or not providers.cloud_ready():
         return {
             "tier": "local",
             "freeLimit": 0,
             "freeUsed": 0,
             "freeRemaining": -1,
             "unlimited": True,
-            "note": "本地开发模式（未配置云端模型）：不限制次数，仅供自用验证",
+            "note": "免费版模式：不限制次数"
+            if config.FREE_MODE
+            else "本地开发模式（未配置云端模型）：不限制次数，仅供自用验证",
         }
     return quota.get_quota(subject)
 
@@ -467,17 +474,22 @@ async def ai_review(
     """分析简历：额度预扣 -> 按档位选模型 -> 成功记账 / 失败退还"""
     subject = _subject(request, x_device_id, authorization)
     cloud = providers.cloud_ready()
+    # 公网免费版即使只有本地 Ollama，也要按 FREE_MODE_LIMIT 真实计数
+    metered = cloud or (config.FREE_MODE and config.FREE_MODE_LIMIT > 0)
 
-    # 云端模式才真实限次；本地 fallback（未配置云端 key）不限制，仅供自用
     consumed: Dict[str, Any] = {"allowed": True, "tier": "free"}
-    if cloud:
+    if metered:
         consumed = quota.consume(subject)
         if not consumed.get("allowed"):
             reason = consumed.get("reason", "quota_exhausted")
             messages = {
                 "rate_limited": "操作太频繁，请 %s 秒后再试"
                 % consumed.get("retryAfter", quota.MIN_INTERVAL_SECONDS),
-                "free_exhausted": "24 小时内 3 次免费额度已用完，开通 24 小时通行证后可继续使用",
+                "free_exhausted": (
+                    "24 小时内 %d 次免费额度已用完，请稍后再试" % config.FREE_MODE_LIMIT
+                    if config.FREE_MODE
+                    else "24 小时内 3 次免费额度已用完，开通 24 小时通行证后可继续使用"
+                ),
                 "pass_exhausted": "通行证次数已用完，请重新开通",
             }
             raise HTTPException(
@@ -486,7 +498,7 @@ async def ai_review(
             )
 
     if not config.AI_API_KEY and not cloud:
-        if cloud:
+        if metered:
             quota.refund(consumed)
         raise HTTPException(
             status_code=503,
@@ -498,11 +510,11 @@ async def ai_review(
     try:
         data = await ai_service.analyze(req.model_dump(), profile, usage)
     except HTTPException:
-        if cloud:
+        if metered:
             quota.refund(consumed)
         raise
     except Exception as exc:  # noqa: BLE001
-        if cloud:
+        if metered:
             quota.refund(consumed)
             cost = pricing.calculate(profile.model, usage)
             quota.record_usage(
@@ -511,7 +523,7 @@ async def ai_review(
             )
         raise HTTPException(status_code=502, detail=f"AI 分析失败: {exc}")
 
-    if cloud:
+    if metered:
         cost = pricing.calculate(profile.model, usage)
         quota.record_usage(
             subject, consumed["tier"], profile.name, profile.model, usage, True,
@@ -522,7 +534,9 @@ async def ai_review(
         data["quota"] = {
             "tier": "local",
             "unlimited": True,
-            "note": "本地开发模式（未配置云端模型）：不限制次数",
+            "note": "免费版模式：不限制次数"
+            if config.FREE_MODE
+            else "本地开发模式（未配置云端模型）：不限制次数",
         }
     data["tier"] = consumed["tier"]
     return AiReviewResponse(**data)

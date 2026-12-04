@@ -24,6 +24,7 @@ const emit = defineEmits<{ close: []; loggedIn: [Session] }>();
 const { t } = useI18n();
 const toast = useToast();
 const store = useResumeStore();
+const freeMode = __FREE_MODE__;
 
 const authConfig = ref<AuthConfig | null>(null);
 const session = ref<Session | null>(null);
@@ -225,11 +226,11 @@ async function doLogout() {
         </div>
       </div>
       <div class="text-[12px] leading-5 text-gray-500">
-        {{ t('登录后，AI 分析额度将按邮箱累计，不受浏览器设备限制。') }}
+        {{ freeMode ? t('登录后可跨设备同步简历与历史版本') : t('登录后，AI 分析额度将按邮箱累计，不受浏览器设备限制。') }}
       </div>
 
-      <!-- 兑换码开通 24h 通行证 -->
-      <div class="rounded-lg border border-brand/30 bg-brand/5 p-3">
+      <!-- 兑换码开通 24h 通行证（免费版隐藏） -->
+      <div v-if="!freeMode" class="rounded-lg border border-brand/30 bg-brand/5 p-3">
         <label class="mb-1.5 block text-[13px] font-medium text-gray-700">{{ t('兑换码开通通行证') }}</label>
         <div class="flex gap-2">
           <input

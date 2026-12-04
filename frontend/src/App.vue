@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useResumeStore } from '@/composables/useResumeStore';
 import { useTheme } from '@/composables/useTheme';
 import { useI18n } from '@/composables/useI18n';
@@ -18,7 +18,8 @@ import { consumeAuthFragment, fetchSession, setAuthToken } from '@/api/auth';
 import type { Session } from '@/api/auth';
 
 const store = useResumeStore();
-const { config, theme, template, loading, loadError, isEdit, query, historyOpen, aiPanelOpen, aiDrawerOpen } = store;
+const freeMode = __FREE_MODE__;
+const { config, theme, template, sampleId, samples, loading, loadError, isEdit, query, historyOpen, aiPanelOpen, aiDrawerOpen, versions, aiRecords } = store;
 const { lang, t } = useI18n();
 const toast = useToast();
 
@@ -44,6 +45,29 @@ const billingOpen = ref(false);
 const dashboardOpen = ref(false);
 const authSession = ref<Session | null>(null);
 const loggedIn = computed(() => !!authSession.value?.loggedIn);
+const pendingEditAfterLogin = ref(false);
+
+const versionCount = computed(() => versions.value.length);
+const aiRecordCount = computed(() => aiRecords.value.length);
+
+/** 未登录点编辑：弹出右侧登录入口，登录后自动进入编辑模式 */
+function requestEdit() {
+  if (loggedIn.value) {
+    store.setMode('edit');
+    return;
+  }
+  pendingEditAfterLogin.value = true;
+  authOpen.value = true;
+  toast.info(t('请先登录后再编辑简历'));
+}
+
+function onKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape' && (historyOpen.value || aiPanelOpen.value)) {
+    store.setSidePanel('none');
+  }
+}
+onMounted(() => window.addEventListener('keydown', onKeydown));
+onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 
 onMounted(async () => {
   // GitHub OAuth 回调会把 token 放在 URL fragment，先消费再查会话
@@ -57,10 +81,17 @@ onMounted(async () => {
   }
 });
 
-function onLoggedIn(s: Session) {
+async function onLoggedIn(s: Session) {
   authSession.value = s;
   // 登录/退出后通知 AI 抽屉按新身份重新拉额度
   window.dispatchEvent(new Event('resume-auth-changed'));
+  if (s.loggedIn && pendingEditAfterLogin.value) {
+    pendingEditAfterLogin.value = false;
+    authOpen.value = false;
+    await nextTick();
+    store.setMode('edit');
+    toast.success(t('已进入编辑模式'));
+  }
 }
 
 const githubLink = computed(
@@ -80,12 +111,17 @@ const githubLink = computed(
       @logged-in="onLoggedIn"
     />
     <BillingDrawer
+      v-if="!freeMode"
       :visible="billingOpen"
       :logged-in="loggedIn"
       @close="billingOpen = false"
       @need-login="authOpen = true"
     />
-    <AdminDashboardDrawer :visible="dashboardOpen" @close="dashboardOpen = false" />
+    <AdminDashboardDrawer
+      v-if="!freeMode"
+      :visible="dashboardOpen"
+      @close="dashboardOpen = false"
+    />
 
     <!-- 顶部栏 -->
     <header
@@ -100,6 +136,7 @@ const githubLink = computed(
 
       <div class="flex items-center gap-2">
         <button
+          v-if="!freeMode"
           class="flex items-center gap-1 rounded border border-brand px-3 py-1 text-[13px] text-brand hover:bg-brand/5"
           :title="t('订阅与档位')"
           @click="billingOpen = true"
@@ -107,6 +144,7 @@ const githubLink = computed(
           <Icon name="crown" size="14" />{{ t('订阅') }}
         </button>
         <button
+          v-if="!freeMode"
           class="flex items-center gap-1 rounded border border-gray-300 px-3 py-1 text-[13px] text-gray-700 hover:bg-gray-50"
           :title="t('运营看板')"
           @click="dashboardOpen = true"
@@ -115,12 +153,23 @@ const githubLink = computed(
         </button>
         <button
           class="flex items-center gap-1 rounded border border-gray-300 px-3 py-1 text-[13px] text-gray-700 hover:bg-gray-50"
-          :title="loggedIn ? t('已登录账号') : t('登录以绑定 AI 分析额度')"
+          :title="loggedIn ? t('已登录账号') : freeMode ? t('登录以跨设备同步') : t('登录以绑定 AI 分析额度')"
           @click="authOpen = true"
         >
           <Icon :name="loggedIn ? 'check' : 'mail'" size="14" />
           <span class="max-w-[160px] truncate">{{ loggedIn ? authSession?.email : t('登录') }}</span>
         </button>
+
+        <select
+          :value="sampleId"
+          class="max-w-[180px] rounded border border-brand/40 bg-brand/5 px-2 py-1 text-[13px] text-brand outline-none focus:border-brand"
+          :title="t('切换示例简历模板')"
+          @change="store.applySample(($event.target as HTMLSelectElement).value)"
+        >
+          <option v-for="s in samples" :key="s.id" :value="s.id">
+            {{ s.name }} · {{ s.industry }}
+          </option>
+        </select>
 
         <select
           :value="lang"
@@ -133,7 +182,7 @@ const githubLink = computed(
 
         <button
           class="flex items-center gap-1 rounded border border-gray-300 px-3 py-1 text-[13px] text-gray-700 hover:bg-gray-50"
-          @click="store.setMode(isEdit ? 'view' : 'edit')"
+          @click="isEdit ? store.setMode('view') : requestEdit()"
         >
           <Icon :name="isEdit ? 'eye' : 'edit'" size="14" />
           {{ isEdit ? t('预览') : t('编辑') }}
@@ -144,43 +193,69 @@ const githubLink = computed(
     <!-- 编辑模式工具栏 -->
     <Toolbar v-if="isEdit" />
 
-    <main class="flex items-start gap-3 p-3">
-      <!-- 左侧页签栏：历史版本 / AI 分析记录，互斥展开（页签式，始终可见） -->
-      <div class="no-print sticky top-[112px] z-20 flex flex-col gap-2">
-        <button
-          class="flex w-[42px] flex-col items-center gap-1.5 rounded-xl border px-1 py-3 text-[12px] transition"
-          :class="
-            historyOpen
-              ? 'border-brand bg-brand/5 text-brand shadow-sm'
-              : 'border-gray-200 bg-white text-gray-500 hover:bg-gray-50'
-          "
-          :title="historyOpen ? t('收起历史版本') : t('展开历史版本')"
-          @click="store.toggleHistory()"
-        >
-          <Icon name="clock" size="18" />
-          <span class="[writing-mode:vertical-rl] tracking-[0.2em]">{{ t('历史版本') }}</span>
-        </button>
+    <main class="relative flex items-start p-3">
+      <!-- 左侧浮层触发器：贴屏幕边缘，不占简历宽度 -->
+      <div class="no-print pointer-events-none absolute inset-y-0 left-0 z-30 flex w-[46px] items-center">
+        <div class="pointer-events-auto flex w-full flex-col gap-2">
+          <button
+            class="flex h-[78px] w-[42px] flex-col items-center justify-center gap-1.5 rounded-r-xl border border-l-0 px-1 text-[12px] shadow-sm backdrop-blur transition-all"
+            :class="
+              historyOpen
+                ? 'border-brand bg-brand/10 text-brand'
+                : 'border-gray-200 bg-white/95 text-gray-500 hover:bg-brand/5 hover:text-brand'
+            "
+            :title="historyOpen ? t('收起历史版本') : t('展开历史版本')"
+            @click="store.toggleHistory()"
+          >
+            <Icon name="clock" size="18" />
+            <span class="[writing-mode:vertical-rl] tracking-[0.15em]">
+              {{ t('历史') }}{{ versionCount ? ` ${versionCount}` : '' }}
+            </span>
+          </button>
 
-        <button
-          class="flex w-[42px] flex-col items-center gap-1.5 rounded-xl border px-1 py-3 text-[12px] transition"
-          :class="
-            aiPanelOpen
-              ? 'border-brand bg-brand/5 text-brand shadow-sm'
-              : 'border-gray-200 bg-white text-gray-500 hover:bg-gray-50'
-          "
-          :title="aiPanelOpen ? t('收起 AI 分析记录') : t('展开 AI 分析记录')"
-          @click="store.toggleAiPanel()"
-        >
-          <Icon name="sparkles" size="18" />
-          <span class="[writing-mode:vertical-rl] tracking-[0.2em]">{{ t('AI 分析记录') }}</span>
-        </button>
+          <button
+            class="flex h-[78px] w-[42px] flex-col items-center justify-center gap-1.5 rounded-r-xl border border-l-0 px-1 text-[12px] shadow-sm backdrop-blur transition-all"
+            :class="
+              aiPanelOpen
+                ? 'border-brand bg-brand/10 text-brand'
+                : 'border-gray-200 bg-white/95 text-gray-500 hover:bg-brand/5 hover:text-brand'
+            "
+            :title="aiPanelOpen ? t('收起 AI 分析记录') : t('展开 AI 分析记录')"
+            @click="store.toggleAiPanel()"
+          >
+            <Icon name="sparkles" size="18" />
+            <span class="[writing-mode:vertical-rl] tracking-[0.15em]">
+              {{ t('分析') }}{{ aiRecordCount ? ` ${aiRecordCount}` : '' }}
+            </span>
+          </button>
+        </div>
       </div>
 
-      <!-- 左侧面板（互斥，主界面与编辑态均常驻，可手动隐藏） -->
-      <VersionHistoryPanel v-if="historyOpen" />
-      <AiHistoryPanel v-if="aiPanelOpen" />
+      <!-- 浮层面板：点遮罩或按 ESC 收起 -->
+      <Transition name="panel-fade">
+        <div
+          v-if="historyOpen || aiPanelOpen"
+          class="no-print fixed inset-0 z-20 bg-black/10"
+          @click="store.setSidePanel('none')"
+        />
+      </Transition>
+      <Transition name="panel-slide">
+        <div
+          v-if="historyOpen || aiPanelOpen"
+          class="no-print fixed bottom-3 left-[52px] top-[112px] z-30 w-[320px] max-w-[calc(100vw-64px)]"
+        >
+          <VersionHistoryPanel
+            v-if="historyOpen"
+            class="h-full max-h-none w-full overflow-auto rounded-xl border border-gray-200 shadow-xl"
+          />
+          <AiHistoryPanel
+            v-if="aiPanelOpen"
+            class="h-full max-h-none w-full overflow-auto rounded-xl border border-gray-200 shadow-xl"
+          />
+        </div>
+      </Transition>
 
-      <div class="flex flex-1 justify-center">
+      <div class="flex w-full justify-center">
       <!-- 加载中 -->
       <div v-if="loading" class="py-20 text-[13px] text-gray-500">
         {{ t('加载中') }}...
@@ -204,7 +279,7 @@ const githubLink = computed(
         </div>
         <button
           class="rounded bg-brand px-3 py-2 text-white hover:opacity-90"
-          @click="store.setMode('edit')"
+          @click="requestEdit"
         >
           {{ t('进入在线编辑') }}
         </button>
@@ -221,3 +296,23 @@ const githubLink = computed(
     </main>
   </div>
 </template>
+
+<style scoped>
+.panel-fade-enter-active,
+.panel-fade-leave-active {
+  transition: opacity 0.18s ease;
+}
+.panel-fade-enter-from,
+.panel-fade-leave-to {
+  opacity: 0;
+}
+.panel-slide-enter-active,
+.panel-slide-leave-active {
+  transition: transform 0.22s ease, opacity 0.18s ease;
+}
+.panel-slide-enter-from,
+.panel-slide-leave-to {
+  transform: translateX(-16px);
+  opacity: 0;
+}
+</style>

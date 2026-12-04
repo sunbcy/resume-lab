@@ -7,6 +7,8 @@ export interface QueryState {
   /** mode=edit 进入编辑模式，默认只读 */
   mode: string;
   lang: string;
+  /** 首页示例简历 ID（ai / battery / growth / ic / medical） */
+  sample: string;
 }
 
 function parseSearch(search: string): Record<string, string> {
@@ -18,9 +20,9 @@ function parseSearch(search: string): Record<string, string> {
   return result;
 }
 
-/** 解析并响应式保存 URL query（user / branch / template / mode / lang） */
-/** 未显式传 user 时的默认 GitHub 账号 */
-export const DEFAULT_USER = 'sunbcy';
+/** 解析并响应式保存 URL query（user / branch / template / mode / lang / sample） */
+/** 显式传 user 时才会拉取 GitHub；留空则展示内置示例模板 */
+export const DEFAULT_USER = '';
 
 export function useQuery() {
   const search = typeof window !== 'undefined' ? window.location.search : '';
@@ -32,6 +34,7 @@ export function useQuery() {
     template: raw.template ?? '',
     mode: raw.mode ?? '',
     lang: raw.lang ?? 'zh_CN',
+    sample: raw.sample ?? 'ai',
   });
 
   return { query, raw };
