@@ -318,10 +318,10 @@ AI 分析采用**免费 + 付费通行证**模式，由后端 `backend/app/quota
 
 ### 邮箱验证码登录（P1 骨架）
 
-顶部栏「登录」打开邮箱登录抽屉。验证码 **6 位、10 分钟有效、60s 冷却、最多 5 次错误尝试**，登录签发随机 token（14 天有效），存 `backend/data/auth.db` 并通过 `Authorization: Bearer` 传递；登录后额度身份变为 `email:<地址>`，匿名时仍回退设备标识，两者平滑共存。
+顶部栏「登录」打开邮箱登录抽屉。验证码 **10 分钟有效、60s 冷却、最多 5 次错误尝试**，位数由 `AUTH_CODE_LENGTH` 配置（4–10，默认 6），前端从 `GET /api/auth/config` 的 `codeLength` 动态读取输入框长度与校验规则，前后端不会因位数不一致而卡住。登录签发随机 token（14 天有效），存 `backend/data/auth.db` 并通过 `Authorization: Bearer` 传递；登录后额度身份变为 `email:<地址>`，匿名时仍回退设备标识，两者平滑共存。
 
 - **未配 SMTP（当前默认）**：dev 模式，验证码写入 `.logs/backend.log`（形如 `[auth][DEV] xxx 验证码=123456`），不会真的发邮件；如需接口直接回显验证码自测，设 `AUTH_DEV_CODE=true`（生产务必 false）。
-- **配 SMTP**：在 `backend/.env` 填 `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` / `SMTP_FROM`，验证码会真实发信。
+- **配 SMTP**：在 `backend/.env` 填 `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` / `SMTP_FROM`，验证码会真实发信。邮件主题为「Resume Lab 登录验证码（10 分钟内有效）」，正文把有效期写在验证码之前、验证码用全角括号包裹（如 `你的验证码是：【045678】`），避免桌面通知把验证码和下一行的「10 分钟」连成一串误读成 8 位。
 - **安全**：验证码只存加盐哈希，不明文落库；生产建议设置固定 `AUTH_CODE_SALT`（`openssl rand -hex 32`）；token 随机生成、可登出吊销。
 - **关闭登录**：`AUTH_ENABLED=false` 后接口返回 503，前端顶部仍显示入口但抽屉提示未启用；匿名分析不受影响。
 - **接口**：`GET /api/auth/config`、`POST /api/auth/send-code`、`POST /api/auth/verify-code`、`GET /api/auth/me`、`POST /api/auth/logout`。
@@ -471,6 +471,7 @@ brew install cloudflare/cloudflare/cloudflared   # macOS 安装 cloudflared
 ./deploy-cloudflare.sh check                      # 先跑安全检查（SMTP / ADMIN_TOKEN 等）
 ./deploy-cloudflare.sh quick                      # 临时域名（无需 CF 账号，重启会变）
 ./deploy-cloudflare.sh named <tunnel名称>          # 固定域名（需先在 CF 控制台建 Tunnel 并配 Public Hostname）
+./deploy-cloudflare.sh url                      # 随时查看当前公网地址
 ./deploy-cloudflare.sh status
 ./deploy-cloudflare.sh stop
 ```
@@ -489,7 +490,7 @@ brew install cloudflare/cloudflare/cloudflared   # macOS 安装 cloudflared
 
 **实测备注**
 
-- Quick Tunnel 地址每次重启都会变，且 Cloudflare 对短时间反复创建有 429 限流；需要稳定域名请用 `named` 模式。
+- Quick Tunnel 地址每次重启都会变，且 Cloudflare 对短时间反复创建有 429 限流；访问到旧地址会报 `Error 1033 / Tunnel error`。**每次重启后用 `./deploy-cloudflare.sh url` 取当前地址**（该命令读取 `.logs/current-url.txt`，启动时自动写入）；需要稳定域名请用 `named` 模式。
 - 本机若设了 `HTTP(S)_PROXY` / `ALL_PROXY`，代理可能对 `*.trycloudflare.com` 的 TLS 握手失败（curl 报 `SSL_ERROR_SYSCALL` / 530）。脚本的健康检查已用 `curl --noproxy '*'` 绕开；你在自己机器上验证时若遇到同样现象，直接绕过代理访问即可，外部用户不受影响。
 - 本机 QUIC/UDP 7844 受限时，脚本已强制 `--protocol http2` 跳过 cloudflared 的 QUIC 预检，避免首次 530。
 

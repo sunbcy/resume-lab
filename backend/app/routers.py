@@ -162,6 +162,7 @@ async def auth_config() -> Dict[str, Any]:
         "enabled": config.AUTH_ENABLED,
         "mode": "smtp" if config.SMTP_HOST else "dev",
         "githubEnabled": auth.github_configured(),
+        "codeLength": auth.CODE_LENGTH,
     }
 
 

@@ -1,7 +1,8 @@
 """邮箱验证码登录骨架（P1）。
 
 设计：
-  - 6 位随机验证码，10 分钟有效，同邮箱 60s 冷却，最多 5 次错误尝试；
+  - CODE_LENGTH 位随机验证码（默认 6，可通过 AUTH_CODE_LENGTH 配置），10 分钟有效，
+    同邮箱 60s 冷却，最多 5 次错误尝试；校验按哈希比对，前端不假设固定位数；
   - 验证码只存服务端 SQLite（不明文返回；dev 模式可通过 DEV_AUTH_CODE 开关回显便于自测）；
   - 登录成功签发随机 token（secrets.token_urlsafe），session 14 天有效，存 SQLite；
   - 邮件发送：配置了 SMTP 则真实发送，否则 dev 模式仅写日志（不阻断开发）；
@@ -30,6 +31,8 @@ CODE_TTL = 10 * 60
 SEND_COOLDOWN = 60
 MAX_ATTEMPTS = 5
 SESSION_TTL = 14 * 24 * 3600
+# 验证码位数：默认 6，可通过环境变量改（如 8）；校验按哈希比对，不依赖固定位数
+CODE_LENGTH = max(4, min(10, int(os.getenv("AUTH_CODE_LENGTH", "6"))))
 _EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 
 
@@ -149,11 +152,23 @@ def send_mail(to: str, subject: str, body: str) -> str:
 
 
 def _send_email(to: str, code: str) -> str:
-    """发送登录验证码，返回发送模式供前端提示"""
+    """发送登录验证码，返回发送模式供前端提示。
+
+    格式要点（避免桌面通知误读）：
+    - 有效期数字放在验证码之前，通知折叠预览时不会把验证码和下一行的
+      "10 分钟内有效" 连成一串误认作 8 位；
+    - 验证码用全角括号包裹，与前后数字物理隔开；
+    - 主题也带有效期，锁屏通知只看主题也能识别。
+    """
+    minutes = CODE_TTL // 60
     return send_mail(
         to,
-        "Resume Lab 登录验证码",
-        f"你的登录验证码是：{code}\n{CODE_TTL // 60} 分钟内有效，请勿转发。",
+        f"Resume Lab 登录验证码（{minutes} 分钟内有效）",
+        (
+            f"本次验证码 {minutes} 分钟内有效。\n\n"
+            f"你的验证码是：【{code}】\n\n"
+            "请勿转发；若非本人操作，请忽略本邮件。"
+        ),
     )
 
 
@@ -175,7 +190,7 @@ def send_code(raw_email: str) -> Dict[str, Any]:
                 "cooldown": SEND_COOLDOWN - (now - row["sent_at"]),
                 "mode": "cooldown",
             }
-        code = f"{secrets.randbelow(1_000_000):06d}"
+        code = f"{secrets.randbelow(10 ** CODE_LENGTH):0{CODE_LENGTH}d}"
         conn.execute(
             "INSERT INTO email_codes(email, code_hash, expires_at, sent_at, attempts) "
             "VALUES(?,?,?,?,0) "

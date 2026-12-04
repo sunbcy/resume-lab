@@ -9,6 +9,7 @@
 #   ./deploy-cloudflare.sh check              检查 cloudflared 与安全配置
 #   ./deploy-cloudflare.sh quick              临时公网地址（无需 CF 账号，重启会变）
 #   ./deploy-cloudflare.sh named <tunnel名>    固定域名（需先在 CF 控制台建好 Named Tunnel）
+#   ./deploy-cloudflare.sh url                显示当前公网地址（写入 .logs/current-url.txt）
 #   ./deploy-cloudflare.sh status             查看后端 / Tunnel 状态
 #   ./deploy-cloudflare.sh stop               停止 Tunnel 与后端
 #
@@ -24,6 +25,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LOG_DIR="$ROOT/.logs"
 TUNNEL_LOG="$LOG_DIR/cloudflared.log"
 TUNNEL_PID="$LOG_DIR/cloudflared.pid"
+CURRENT_URL_FILE="$LOG_DIR/current-url.txt"
 BACKEND_PORT="${BACKEND_PORT:-8000}"
 
 export FREE_MODE=true
@@ -84,17 +86,33 @@ wait_for_url() {
     tail -n 10 "$TUNNEL_LOG" 2>/dev/null || true
     return
   fi
+  # 立刻落盘：即使健康检查还在同步，也能通过 ./deploy-cloudflare.sh url 查到当前地址
+  printf '%s\n' "$url" >"$CURRENT_URL_FILE"
+  ok "公网地址：$url"
   # 隧道刚建立时 Cloudflare 边缘还在同步路由，首个请求可能短暂 530；
-  # 等到 /api/health 真正返回 200 再报地址，避免用户拿到地址就访问失败。
+  # 等到 /api/health 真正返回 200 再提示就绪。
   for _ in {1..20}; do
     # 本机代理对 *.trycloudflare.com 的 TLS 握手可能失败，健康检查走直连
     if curl -fsS --noproxy '*' --max-time 5 "$url/api/health" >/dev/null 2>&1; then
-      ok "公网地址：$url"
+      ok "健康检查通过，隧道已就绪"
       return
     fi
     sleep 1
   done
   warn "隧道已分配地址但健康检查未通过（可能仍在同步）：$url"
+}
+
+cmd_url() {
+  if [[ -f "$CURRENT_URL_FILE" ]]; then
+    url="$(tr -d '\r\n' <"$CURRENT_URL_FILE")"
+    if pid_alive "$TUNNEL_PID"; then
+      ok "当前公网地址：$url"
+    else
+      warn "记录的地址已失效（Tunnel 未运行）：$url"
+    fi
+  else
+    warn "暂无地址记录，请先运行 ./deploy-cloudflare.sh quick 或 named"
+  fi
 }
 
 cmd_check() {
@@ -156,7 +174,7 @@ cmd_stop() {
     kill -9 "$(cat "$TUNNEL_PID")" 2>/dev/null || true
     ok "Tunnel 已停止"
   fi
-  rm -f "$TUNNEL_PID"
+  rm -f "$TUNNEL_PID" "$CURRENT_URL_FILE"
   (cd "$ROOT" && ./run.sh stop)
 }
 
@@ -167,6 +185,7 @@ usage() {
   check              检查 cloudflared 与公网安全配置
   quick              临时公网地址（无需 CF 账号，地址每次重启会变）
   named <名称>        固定域名（需先在 CF 控制台建 Named Tunnel 并配 Public Hostname）
+  url                显示当前公网地址（存于 .logs/current-url.txt）
   status             查看后端 / Tunnel 状态
   stop               停止 Tunnel 与后端
 
@@ -179,6 +198,7 @@ case "${1:-}" in
   check)  cmd_check ;;
   quick)  cmd_quick ;;
   named)  shift; cmd_named "$@" ;;
+  url)    cmd_url ;;
   status) cmd_status ;;
   stop)   cmd_stop ;;
   -h|--help|help) usage ;;

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useI18n } from '@/composables/useI18n';
 import { useToast } from '@/composables/useToast';
 import { useResumeStore } from '@/composables/useResumeStore';
@@ -36,6 +36,8 @@ const verifying = ref(false);
 const error = ref('');
 const cooldown = ref(0);
 const devCode = ref('');
+/** 验证码位数：优先后端 /api/auth/config 返回值，默认 6 */
+const codeLength = computed(() => authConfig.value?.codeLength ?? 6);
 const redeemInput = ref('');
 const redeeming = ref(false);
 const githubLoading = ref(false);
@@ -94,8 +96,9 @@ async function doSendCode() {
 
 async function doVerify() {
   error.value = '';
-  if (!/^\d{6}$/.test(code.value.trim())) {
-    error.value = t('请输入 6 位数字验证码');
+  const trimmed = code.value.trim();
+  if (!new RegExp(`^\\d{${codeLength.value}}$`).test(trimmed)) {
+    error.value = t('请输入 {n} 位数字验证码').replace('{n}', String(codeLength.value));
     return;
   }
   verifying.value = true;
@@ -321,9 +324,9 @@ async function doLogout() {
       <div class="flex gap-2">
         <input
           v-model="code"
-          maxlength="6"
+          :maxlength="codeLength"
           inputmode="numeric"
-          :placeholder="t('6 位验证码')"
+          :placeholder="t('{n} 位验证码').replace('{n}', String(codeLength))"
           class="min-w-0 flex-1 rounded border border-gray-300 px-2 py-1.5 text-[13px] tracking-widest outline-none focus:border-brand"
         />
         <button

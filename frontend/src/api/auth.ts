@@ -6,6 +6,8 @@ export interface AuthConfig {
   mode: 'smtp' | 'dev';
   /** 后端是否配置了 GitHub OAuth App */
   githubEnabled?: boolean;
+  /** 验证码位数（默认 6，可通过 AUTH_CODE_LENGTH 配置） */
+  codeLength?: number;
 }
 
 export interface SendCodeResult {
