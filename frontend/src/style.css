@@ -53,6 +53,15 @@
     grid-template-columns: 2fr 3fr !important;
     min-height: 942px !important;
   }
+  /* 对称双栏：1:1，跨页保持两栏 */
+  .print-split-even {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    min-height: 942px !important;
+  }
+  .print-split-even > :first-child {
+    background: #f9fafb;
+  }
   /* 彩色栏满幅出血：背景直接画在网格单元上，单元随右栏自然延展、跨页绘制，
      因此每一页（含次页）都保留彩色侧栏，且上下满幅出血 */
   .print-split > :first-child {

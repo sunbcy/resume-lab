@@ -82,6 +82,11 @@ export const en_US: Record<string, string> = {
   '默认模板(适用于单页)': 'Default template, apply to single page',
   简易模板: 'Simple template',
   '简易模板(适用于多页)': 'Simple template, apply to multiple page',
+  '项目驱动(作品导向)': 'Project-driven (portfolio)',
+  'ATS 极简(机器筛选友好)': 'ATS minimal (machine-friendly)',
+  '时间轴(成长轨迹)': 'Timeline (career path)',
+  '对称双栏(均衡布局)': 'Even two-column (balanced)',
+  成长轨迹: 'Career timeline',
 
   获取简历信息失败: 'Failed to load resume info',
   进入在线编辑: 'Enter online editing',
