@@ -244,7 +244,7 @@ TAVILY_API_KEY=
 | ---- | ---- | ------ |
 | `user` | GitHub 用户名（读取 `{user}/{user}` 仓库的 `resume.json`） | `sunbcy`（传 `?user=` 空值则使用内置模板） |
 | `branch` | 分支名 | `master` |
-| `template` | `template1` / `template2` / `template3` | `template1` |
+| `template` | `template1` ~ `template7`；省略时跟随所选 `sample` 的模板 | 跟随示例 |
 | `mode` | `edit` 进入编辑模式 | 只读 |
 | `lang` | `zh_CN` / `en_US` | `zh_CN` |
 | `sample` | 首页示例简历 ID：`ai` / `battery` / `growth` / `ic` / `medical` | `ai` |
@@ -255,7 +255,17 @@ TAVILY_API_KEY=
 - 切换储能示例：`http://localhost:5173/?sample=battery`
 - 拉取自己的 GitHub 简历：`http://localhost:5173/?user=sunbcy&template=template1&mode=edit&lang=zh_CN`
 
-> 所有示例人物/公司均为虚构，仅用于产品演示；切换示例会同步写入本地缓存，避免编辑模式读回旧数据。
+5 份内置示例各演示不同模板风格，切换示例即切换布局；也可用 `?template=` 显式覆盖：
+
+| 示例 ID | 人物 | 模板 |
+| ------- | ---- | ---- |
+| `ai` | AI 应用工程师 | `template1` 默认单页 |
+| `battery` | 储能 BMS 工程师 | `template6` 时间轴 |
+| `growth` | 海外增长负责人 | `template4` 项目驱动 |
+| `ic` | SoC 验证工程师 | `template5` ATS 极简 |
+| `medical` | 医疗器械法规工程师 | `template7` 对称双栏 |
+
+> 所有示例人物/公司均为虚构，仅用于产品演示；切换示例会同步写入本地缓存与模板参数，避免编辑模式读回旧数据。
 
 ---
 

@@ -12,6 +12,8 @@ export interface SampleResume {
   industry: string;
   /** 目标薪资区间（仅用于示例说明，不写入简历正文） */
   salary: string;
+  /** 该示例演示的模板风格，切换示例时同步切换 */
+  template: string;
   data: ResumeConfig;
 }
 
@@ -651,6 +653,7 @@ export const SAMPLE_RESUMES: SampleResume[] = [
     name: 'AI 应用工程师',
     industry: '人工智能',
     salary: '28–40K',
+    template: 'template1',
     data: aiEngineer,
   },
   {
@@ -658,6 +661,7 @@ export const SAMPLE_RESUMES: SampleResume[] = [
     name: '储能 BMS 工程师',
     industry: '新能源',
     salary: '25–38K',
+    template: 'template6',
     data: batteryEngineer,
   },
   {
@@ -665,6 +669,7 @@ export const SAMPLE_RESUMES: SampleResume[] = [
     name: '海外增长负责人',
     industry: '跨境电商',
     salary: '22–35K',
+    template: 'template4',
     data: growthLead,
   },
   {
@@ -672,6 +677,7 @@ export const SAMPLE_RESUMES: SampleResume[] = [
     name: 'SoC 验证工程师',
     industry: '半导体',
     salary: '25–40K',
+    template: 'template5',
     data: icEngineer,
   },
   {
@@ -679,6 +685,7 @@ export const SAMPLE_RESUMES: SampleResume[] = [
     name: '医疗器械法规工程师',
     industry: '医疗健康',
     salary: '20–30K',
+    template: 'template7',
     data: medicalRA,
   },
 ];

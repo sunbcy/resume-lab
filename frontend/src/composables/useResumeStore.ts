@@ -101,8 +101,9 @@ async function load() {
   if (!initialized) {
     initialized = true;
     if (query.lang) setLang(query.lang);
-    if (query.template) template.value = query.template;
     if (query.sample) sampleId.value = findSample(query.sample).id;
+    // 模板优先级：URL 显式指定 > 示例自带风格 > 默认
+    template.value = query.template || findSample(sampleId.value).template;
     mode.value = query.mode === 'edit' ? 'edit' : 'view';
   }
 
@@ -206,7 +207,10 @@ function applySample(nextId: string) {
   const sample = findSample(nextId);
   sampleId.value = sample.id;
   query.sample = sample.id;
-  syncUrl({ sample: sample.id });
+  // 切换示例时同步切到该示例演示的模板，让 5 份示例呈现不同布局风格
+  template.value = sample.template;
+  query.template = sample.template;
+  syncUrl({ sample: sample.id, template: sample.template });
   applyRaw(sample.data);
   writeLocalConfig(query.user, config.value);
   loadError.value = false;
