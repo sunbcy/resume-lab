@@ -11,6 +11,9 @@ export const en_US: Record<string, string> = {
   '请先登录后再编辑简历': 'Please sign in before editing',
   '已进入编辑模式': 'Edit mode enabled',
   切换示例简历模板: 'Switch sample resume',
+  '当前简历已修改，切换示例会覆盖现有内容。确定继续吗？继续前会自动保存为一个历史版本。':
+    'Your resume has unsaved edits. Switching samples will overwrite it. Continue? A backup will be saved to version history first.',
+  切换示例前自动备份: 'Backup before switching sample',
   已缓存在本地: 'Save to localStorage',
 
   导入配置: 'Import config',

@@ -71,6 +71,24 @@ export function writeHistoryOpen(open: boolean) {
   }
 }
 
+/** 用户选择的模板（按 user 隔离，避免刷新后回退到示例自带模板） */
+export const TEMPLATE_KEY = (user?: string) =>
+  `${user ?? 'anon'}-resume-template`;
+
+export function readTemplate(user?: string): string | null {
+  if (typeof localStorage === 'undefined') return null;
+  return localStorage.getItem(TEMPLATE_KEY(user));
+}
+
+export function writeTemplate(user: string | undefined, template: string) {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(TEMPLATE_KEY(user), template);
+  } catch {
+    // 偏好写入失败不影响主流程
+  }
+}
+
 /** 左侧页签：互斥（历史版本 / AI 分析记录 / 都收起） */
 export type SidePanel = 'none' | 'history' | 'ai';
 export const SIDE_PANEL_KEY = 'resume-side-panel';

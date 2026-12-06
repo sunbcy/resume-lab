@@ -194,8 +194,8 @@ const githubLink = computed(
     <Toolbar v-if="isEdit" />
 
     <main class="relative flex items-start p-3">
-      <!-- 左侧浮层触发器：贴屏幕边缘，不占简历宽度 -->
-      <div class="no-print pointer-events-none absolute inset-y-0 left-0 z-30 flex w-[46px] items-center">
+      <!-- 左侧浮层触发器：贴屏幕边缘，不占简历宽度；fixed 相对视口，避免长简历把按钮推到视口外 -->
+      <div class="no-print pointer-events-none fixed inset-y-0 left-0 z-30 flex w-[46px] items-center">
         <div class="pointer-events-auto flex w-full flex-col gap-2">
           <button
             class="flex h-[78px] w-[42px] flex-col items-center justify-center gap-1.5 rounded-r-xl border border-l-0 px-1 text-[12px] shadow-sm backdrop-blur transition-all"
