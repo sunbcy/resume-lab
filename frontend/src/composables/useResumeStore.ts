@@ -394,6 +394,9 @@ function loadVersions() {
 }
 
 function saveVersion(name: string, note?: string) {
+  // 先加载最新持久化列表：内存中的 versions 可能尚未初始化（用户没展开过历史面板），
+  // 否则 [snapshot, ...versions.value] 会用空数组覆盖掉 localStorage 里已有的历史版本
+  loadVersions();
   const snapshot: ResumeVersion = {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     createdAt: Date.now(),
